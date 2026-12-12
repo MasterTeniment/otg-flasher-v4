@@ -1121,7 +1121,7 @@ fun RootAndToolkitTab(
 }
 
 @Composable
-private fun SubSectionButton(
+internal fun SubSectionButton(
     selected: Boolean,
     label: String,
     onClick: () -> Unit,

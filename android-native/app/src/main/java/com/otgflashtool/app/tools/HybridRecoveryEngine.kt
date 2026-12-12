@@ -773,10 +773,10 @@ object HybridRecoveryEngine {
             if (fbCmd.isBlank()) throw IllegalStateException("این حالت ریبوت در Fastboot پشتیبانی نمی‌شود.")
             onLog("Fastboot power > $fbCmd")
             val res = activeFastboot.sendCommand(fbCmd, 15000)
-            if (target == HybridPowerTarget.MTK_PRELOADER && !res.isOk) {
+            if (target == HybridPowerTarget.MTK_PRELOADER && res.status != "OKAY") {
                 onLog("Fastboot fallback > reboot preloader")
                 val fbAlt = runCatching { activeFastboot.sendCommand("reboot-preloader", 10000) }.getOrNull()
-                if (fbAlt != null && fbAlt.isOk) return "Fastboot: ${fbAlt.status} ${fbAlt.message}"
+                if (fbAlt != null && fbAlt.status == "OKAY") return "Fastboot: ${fbAlt.status} ${fbAlt.message}"
             }
             return "Fastboot: ${res.status} ${res.message}"
         }

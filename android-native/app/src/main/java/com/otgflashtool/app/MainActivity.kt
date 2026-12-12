@@ -5548,15 +5548,14 @@ class MainActivity : ComponentActivity() {
                                                     "دستور ریبوت به MTK Preloader در Fastboot اجرا شد ✅"
                                                 }
                                                 !proTargetOtg && (rootStatusState.isGranted || shizukuStatusState.isRootMode) -> {
-                                                    val hMode = com.otgflashtool.app.tools.HybridTargetScope.HOST_DEVICE
+                                                    val hMode = com.otgflashtool.app.tools.HybridTargetScope.HOST_LOCAL
                                                     HybridRecoveryEngine.executePowerAction(
                                                         context = this@MainActivity,
-                                                        targetScope = hMode,
-                                                        action = com.otgflashtool.app.tools.HybridPowerTarget.MTK_PRELOADER,
+                                                        scope = hMode,
+                                                        target = com.otgflashtool.app.tools.HybridPowerTarget.MTK_PRELOADER,
+                                                        rootGranted = rootStatusState.isGranted,
                                                         activeAdb = null,
                                                         activeFastboot = null,
-                                                        hasHostRoot = rootStatusState.isGranted,
-                                                        useShizuku = shizukuStatusState.isRootMode,
                                                         onLog = { addLog(it) }
                                                     )
                                                 }
