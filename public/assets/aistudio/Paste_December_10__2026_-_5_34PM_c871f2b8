@@ -1,0 +1,507 @@
+به‌مدت 23s پردازش کرد
+
+### جامع‌ترین فهرست نرم‌افزارهای تعمیر نرم‌افزاری موبایل (Mobile Software Repair Tools)
+
+اگر بخواهی یک مجموعه حرفه‌ای تعمیرات نرم‌افزاری موبایل برای ویندوز داشته باشی، باید ابزارهای چند دسته را بشناسی؛ از فلش و نصب رام گرفته تا تعمیر بوت، بازیابی سیستم‌عامل، عیب‌یابی، مدیریت پارتیشن‌ها، بکاپ و ابزارهای تخصصی تعمیرکاران GSM.
+
+فهرست زیر را بر اساس وضعیت رایگان و پولی، کاربرد و ارزش تخصصی دسته‌بندی کرده‌ام. مبنا ابزارهای شناخته‌شده تا نوامبر ۲۰۲۶ است.
+
+یک نکته مهم: هیچ نرم‌افزار واحدی تمام گوشی‌ها و تمام خرابی‌ها را پشتیبانی نمی‌کند. حتی ابزارهای حرفه‌ای هم ممکن است برای یک مدل یا نسخه خاص محدودیت داشته باشند.
+
+### ۱. ابزارهای رایگان تعمیرات نرم‌افزاری
+
+### A. ابزارهای عمومی اندروید
+
+![Latest ADB and Fastboot Drivers \[Windows 10 and Windows 11\]](https://images.openai.com/static-rsc-4/f__mgcnUnra-rNJxwvx3we0ibKKfxqRsHLaMFyNKX-cZzDCh2MQz1a1CpbGdNnzaMJ_VN8a6uY4zYntda53jemNC6myhfCX47L23IobyqXuNV31QUaiT7OKSpNH5KxpmYvnyFT3wfHXVpA7VlTc_LhVow-WsMCbEAJlTRadmmEGghpbTsBLk8QuqrlPPMDr8?purpose=fullsize)
+
+1\. Android SDK Platform-Tools
+
+ابزار رسمی گوگل شامل ADB و Fastboot؛ برای ارتباط با گوشی، دریافت اطلاعات، مدیریت سیستم و فلش دستگاه‌های پشتیبانی‌شده.
+
+کیفیت: عالی
+
+[دانلود رسمی](https://developer.android.com/tools/releases/platform-tools?utm_source=chatgpt.com)
+
+![File:Scrcpy logo.svg - Wikimedia Commons](https://images.openai.com/static-rsc-4/Bxu7mwnkC-K-h961y8452QF6V6U1Qi3O9ZrUiUpWiKDcxw_ppKqUvq4WpkHVDmvSroYhQDXDok5YJRGQhcIS4xxNnQgFIF-CdT0zjNZ2pjrhxyNVY7aewtRE8N9-UPDrFLN9-kGxUz6cvwwwoD2LbEjp3ibUS0wAVoO_qQkcESsYa9HI7isK5NtZr4UILPJb?purpose=fullsize)
+
+2\. scrcpy
+
+نمایش و کنترل صفحه گوشی اندرویدی روی کامپیوتر از طریق USB یا شبکه.
+
+کیفیت: عالی
+
+[GitHub](https://github.com/Genymobile/scrcpy?utm_source=chatgpt.com)
+
+![Android Flash Tool: Flash Android Builds on Pixel \[Web Tool\]](https://images.openai.com/static-rsc-4/_ljuROvJOE_jtCNcGwHuWNem2Z2zseotgJUaO6AfySDU-3cnY2XJo9cPXnkjvjnzlU2VJUqKvFJe2V4r4XYgbZ9BSh_EL3IT4VmWzstFYGNtvssXffpViuGNLWW7zq_7hDyZM6Z0Cj1exI_Bdcr3kTB8I5cp-9WggsQqc8FstcKY-hHxgNTGrbA-o8FXEfOW?purpose=fullsize)
+
+3\. Android Flash Tool
+
+ابزار رسمی گوگل برای نصب ایمیج سیستم‌عامل روی دستگاه‌های پشتیبانی‌شده، به‌خصوص گوشی‌های Pixel.
+
+کیفیت: عالی
+
+[وب‌سایت رسمی](https://flash.android.com/?utm_source=chatgpt.com)
+
+![Heimdall Suite - Download - Softpedia](https://images.openai.com/static-rsc-4/j7j7yi2_r_55G7g-wQUzq0f7-GbmKFlAE_7L6LSoSHkaTSttm9WnlIIjD02i2sKQ06lxISyP_s3McLv8s39admYJLNwhiDOKh1MJ4Y0d4s5hI17RDKzBygRNCEPUKRQdEJjH3eNSc72DF2vbNnNJ1T-__DSEKnhTYhU3mLpkL9uKlDOA2RI_7TG4MaImhFeG?purpose=fullsize)
+
+4\. Heimdall
+
+ابزار متن‌باز فلش گوشی‌های سامسونگ؛ جایگزینی برای Odin در بعضی سناریوها.
+
+کیفیت: خوب
+
+[GitHub](https://github.com/Benjamin-Dobell/Heimdall?utm_source=chatgpt.com)
+
+![GitHub - badabing2005/PixelFlasher: Pixel™ phone flashing GUI utility with features.](https://images.openai.com/static-rsc-4/eBAlpBfi41HO3xl8xm2Q5lgaedcWzoUbphtNKLyoMK7bmkIFYS2S27WGFa9jlsYYTUbr-AhLnzhiMGfSSJLiV-kXHcOqJVpG3TiRjHfpRKbZt3HPvSq4bBCLucJKshInJEWRI0gHjdVrppsYPazgtzwGl6P2C0gKcnMXupMJVGXmyRH9juEwQm1jNh-Kxujx?purpose=fullsize)
+
+5\. PixelFlasher
+
+ابزار مدیریت فلش و عملیات نرم‌افزاری دستگاه‌های Pixel.
+
+کیفیت: خوب تا عالی
+
+[GitHub](https://github.com/badabing2005/PixelFlasher?utm_source=chatgpt.com)
+
+![MTKClient - MediaTek Flash & Exploit Tool](https://images.openai.com/static-rsc-4/7mw-Pq730sVw0_q3CO8ERT4aU1-Mxf9qY6-dAO9fOg9pdf5RzXq1h5M6kzD42NJtj3nrH9OjRUursn_BaG85fDbtWArXv69lSn_NKAmiMXXaJLuctWVPqfe5TJUpjgSen2b7FLnOMnjBal1m99Ogyx0lvUl7PntiQ7RL7_pe2V4j-R4SxCqho7YI494N_8Rk?purpose=fullsize)
+
+6\. MTK Client
+
+ابزار متن‌باز تخصصی دستگاه‌های MediaTek برای شناسایی و برخی عملیات سرویس و فلش سازگار.
+
+کیفیت: تخصصی
+
+[GitHub](https://github.com/bkerler/mtkclient?utm_source=chatgpt.com)
+
+### B. ابزارهای رایگان مخصوص برندها
+
+| نرم‌افزار                  | برند              | کاربرد                             |
+| -------------------------- | ----------------- | ---------------------------------- |
+| Odin                       | Samsung           | فلش Firmware                       |
+| Samsung Smart Switch       | Samsung           | بکاپ، انتقال و بازیابی نرم‌افزار   |
+| Frija                      | Samsung           | دریافت Firmware رسمی               |
+| Samsung USB Driver         | Samsung           | نصب درایور                         |
+| Mi Flash Tool              | Xiaomi            | فلش رام رسمی                       |
+| Xiaomi Mi Assistant        | Xiaomi            | مدیریت و بازیابی دستگاه‌های سازگار |
+| Xperia Companion           | Sony              | تعمیر و بازیابی نرم‌افزار          |
+| Emma                       | Sony              | فلش دستگاه‌های پشتیبانی‌شده        |
+| Rescue and Smart Assistant | Motorola / Lenovo | بازیابی و مدیریت دستگاه            |
+| Lenovo LMSA                | Lenovo            | به‌روزرسانی و بازیابی              |
+| Huawei HiSuite             | Huawei            | بکاپ، انتقال و بازیابی             |
+| HONOR Suite                | Honor             | مدیریت و بازیابی                   |
+| LGUP                       | LG                | فلش Firmware                       |
+| LG Flash Tool              | LG                | فلش دستگاه‌های قدیمی               |
+| Nokia OST LA               | Nokia             | سرویس Firmware مدل‌های سازگار      |
+| Apple Devices              | iPhone            | مدیریت و Restore                   |
+| iTunes                     | iPhone            | بازیابی و مدیریت دستگاه            |
+| Apple Configurator         | Apple             | مدیریت و Restore دستگاه‌های اپل    |
+
+توجه: بعضی ابزارهای قدیمی دیگر به‌روزرسانی نمی‌شوند یا فقط با مدل‌ها و نسخه‌های قدیمی کار می‌کنند.
+
+### C. ابزارهای رایگان مخصوص چیپست
+
+این دسته برای تعمیرکارانی اهمیت دارد که با چندین برند مختلف کار می‌کنند.
+
+| نرم‌افزار                | چیپست     | کاربرد                           |
+| ------------------------ | --------- | -------------------------------- |
+| SP Flash Tool            | MediaTek  | فلش Firmware                     |
+| QFIL                     | Qualcomm  | فلش بسته‌های سازگار              |
+| QPST                     | Qualcomm  | ابزارهای سرویس و پشتیبانی        |
+| Qualcomm Flash Tool      | Qualcomm  | عملیات فلش سازگار                |
+| ResearchDownload         | UNISOC    | فلش Firmware                     |
+| UpgradeDownload          | UNISOC    | به‌روزرسانی Firmware             |
+| SPD Flash Tool           | UNISOC    | فلش دستگاه‌های سازگار            |
+| PhoenixSuit              | Allwinner | فلش Firmware                     |
+| LiveSuit                 | Allwinner | بازیابی Firmware                 |
+| Rockchip Batch Tool      | Rockchip  | فلش دستگاه‌های Rockchip          |
+| Android Tool             | Rockchip  | مدیریت و فلش برخی دستگاه‌ها      |
+| Amlogic USB Burning Tool | Amlogic   | فلش Firmware                     |
+| Fastboot Enhanced        | Android   | مدیریت بسته‌ها و عملیات Fastboot |
+
+رایگان بودن ابزار لزوماً به معنی دسترسی رایگان به تمام سرویس‌ها، فایل‌ها یا مجوزهای لازم نیست.
+
+### D. ابزارهای رایگان تشخیص و عیب‌یابی
+
+| نرم‌افزار           | کاربرد                         |
+| ------------------- | ------------------------------ |
+| ADB                 | بررسی ارتباط و اطلاعات سیستم   |
+| Device Info HW      | اطلاعات سخت‌افزاری             |
+| DevCheck            | اطلاعات سخت‌افزار و سیستم      |
+| AIDA64              | مشخصات سخت‌افزاری و نرم‌افزاری |
+| CPU-Z               | اطلاعات پردازنده و سخت‌افزار   |
+| AccuBattery         | بررسی وضعیت باتری              |
+| TestM               | آزمایش عملکرد قطعات            |
+| Phone Doctor Plus   | بررسی سلامت بخش‌های مختلف گوشی |
+| Droid Hardware Info | اطلاعات سخت‌افزاری             |
+| scrcpy              | کنترل و مشاهده صفحه            |
+| Logcat              | بررسی گزارش‌های سیستم          |
+| Bugreport           | گزارش عیب‌یابی اندروید         |
+| Wireshark           | تحلیل ترافیک شبکه              |
+| OpenBoardView       | مشاهده فایل‌های Boardview      |
+
+### ۲. نرم‌افزارهای پولی و حرفه‌ای تعمیرات GSM
+
+این دسته از مهم‌ترین ابزارهای بازار تعمیرات موبایل هستند. بعضی از آن‌ها به‌صورت اشتراک، بعضی با اعتبار (Credit)، بعضی با دانگل یا باکس و بعضی با لایسنس عرضه می‌شوند.
+
+### A. ابزارهای چندمنظوره حرفه‌ای
+
+![CHIMERA PRO TOOL](https://images.openai.com/static-rsc-4/OaS6x-ExlNVia1zOaV134QNEHOJltLZ8tBKE_FUCMyjN495geGJs5NP8z_cqWNzIgXLd4gVhz7ioPxhmgtCmPSDSOdnHvfQrJTmGsTg4vB5bX0iLDZj40TgMoAsYNE-SBfa_5GMBaIUaf-POqmCzMSWeU91kN4GMDyAuog7ppCPoshpzQf4dEoW8I-kNZ8Ob?purpose=fullsize)
+
+1\. Chimera Tool
+
+یکی از ابزارهای شناخته‌شده سرویس موبایل با پشتیبانی چندبرندی، قابلیت‌های تشخیصی و سرویس نرم‌افزاری.
+
+پوشش: Samsung، Xiaomi، Qualcomm، MediaTek و برندهای دیگر.
+
+کیفیت: بسیار بالا
+
+[وب‌سایت رسمی](https://www.chimeratool.com/?utm_source=chatgpt.com)
+
+![UnlockTool Rent (Login + Password) 12 Hours - Triavatech](https://images.openai.com/static-rsc-4/aVJcvTf6jS4s-wvFr5ht_l00mbGPx0TmPp7kevs1X6SHfA6Y7aL5fB1KckOc9K25e3ZkFZcOewHVM1huu-AAqk44jKYzxickZUqaRO5IIkWoKzwHVzvt-lxZK6dNgPXSTBaF8wSJNxyHkcrHvsXUufoMtueckIEHpp8uop3Srt54c2S-36UuKIb2BJjp-ice?purpose=fullsize)
+
+2\. UnlockTool
+
+ابزار چندمنظوره سرویس گوشی‌های اندرویدی با پوشش برندها و چیپست‌های مختلف.
+
+کیفیت: بسیار بالا
+
+[وب‌سایت رسمی](https://unlocktool.net/?utm_source=chatgpt.com)
+
+![Preços do revendedor / Controlo remoto Serviços](https://images.openai.com/static-rsc-4/zvXJZRxVpfO3CMDs9vN9IGRACLSmX6_xIFGccg1hLGpf3av6GQeDhtKPPn7XmkhcWHMYVLy9G8woYocwN3bS2-6bZSzaS-zZtFeClEJIK1A22usGvjPXtfwhSIaVoOg5v0vz3KcM3ke0KOjQqk1gaXLbe4minKl6uc54EUr_bacHMvgZVBnXO3gAj-Zq0W3h?purpose=fullsize)
+
+3\. Hydra Tool
+
+مجموعه ابزارهای تخصصی سرویس دستگاه‌های اندرویدی و چیپست‌های مختلف.
+
+کیفیت: بسیار بالا
+
+[وب‌سایت سازنده را بررسی کن](https://www.hydratool.com/?utm_source=chatgpt.com)
+
+![Octoplus Box](https://images.openai.com/static-rsc-4/U4dk7ZKbArS87hrQMwXRGHeQMcWQ6_S-iU33qyeh1vGXnPy8eJPwDSg7_559xn_6tzPoYfTPRCZ7BsWCMSqS2_st_f9QCIIpgLjdxptE9UYpHoCFx6NtldDU8oD852utGKkaXSyGCdkqxaTb-fRHm-efQyFxtwlpp1SagHi7gx18EieUjXBTEeBdSAYmkQxp?purpose=fullsize)
+
+4\. Octoplus
+
+مجموعه‌ای از ابزارهای تخصصی تعمیرات نرم‌افزاری و سرویس موبایل.
+
+کیفیت: بالا
+
+[وب‌سایت رسمی](https://octoplusbox.com/?utm_source=chatgpt.com)
+
+![Zs Malik Team - Mobile Repairing Tools & Equipment Supplier in India](https://images.openai.com/static-rsc-4/1PXaCRTKOel--1rjyXYszaDe2rB6zke_fytVUXceyPnmYKB1seyYRD-wDWG180HsO0xlD_J7nT5gXZPLRUc4LD_gvadPSrb07j7SHa5mGe01OI6lD0i4tozILP2HxRzLAAjjyiOml1IWBwx7kGoabYYLOKE08KlvlxFa4-dmh-yXs6Q7GyMZ2T9PsWfHUkGk?purpose=fullsize)
+
+5\. Z3X Samsung Tool
+
+از ابزارهای قدیمی و شناخته‌شده در حوزه سرویس گوشی‌های سامسونگ.
+
+کیفیت: بالا، به‌خصوص برای گردش‌کارهای سازگار سامسونگ
+
+[وب‌سایت سازنده](https://z3x-team.com/?utm_source=chatgpt.com)
+
+![UMT Box | GPG Mobil](https://images.openai.com/static-rsc-4/ypV_WVzrbiu0YX3x7IB7rWGN_CvhirwSQsPPdTIyuYmsu7YpnGQZdWULhr78Jc4KeFEz0280uNtCeolmV_i-_DuTFoz64zvdu3z6DYK01swN0oLlcZcyJGS6PwPEL0okvk_k45ShzJeSWti3fNp_HgVljjN48hQYHmLSpbfN6ZEXFea2qN4SPohsdVvz827e?purpose=fullsize)
+
+6\. UMT (Ultimate Multi Tool)
+
+ابزار چندمنظوره برای سرویس دستگاه‌های اندرویدی.
+
+کیفیت: بالا
+
+[وب‌سایت سازنده را بررسی کن](https://www.ultimatemultitool.com/?utm_source=chatgpt.com)
+
+![Rent and Share EFT PRO | Mobile Software Tools Rental](https://images.openai.com/static-rsc-4/bz2k5XqabwBqjFG7QsFUyYtEHxT6vXF9mKDpNc9Ep5l9yPXUeWyGIWhjk5hu0KqmUvtXKgeb5ObSezVVHAR5WfyguGqGNhb07kPwSvEb7vcbKhiQAiSBVdYUG_sLErSxBaGQou-WqfY9cei-TmWm-fRSN57srZ90-ZR_fSV0Uzkq3f48UWqVtnlC5fUBt0xH?purpose=fullsize)
+
+7\. EFT Pro
+
+مجموعه سرویس‌های نرم‌افزاری چندبرندی.
+
+کیفیت: بالا
+
+[وب‌سایت سازنده را بررسی کن](https://eftpro.com/?utm_source=chatgpt.com)
+
+![PANDORA BOX DIGITAL](https://images.openai.com/static-rsc-4/7Tt3RX_XNQOo0YKc-iXm8ysJH2h07vcBB5S76f78K3xfQXYqv_P6kma8aRvLdxQ4h2A93pe3o8muhoUFODYrMpi1HZ6wxfOQlP-W_WQDe_J-x0ptTcN9KIbUmt24MFph-N4CXT-Ud9E4-NL0AeWZLu3kiysaAhd_kiON1Cc5Z4HbNltZtgo92m0USJk8kfjl?purpose=fullsize)
+
+8\. Pandora Box
+
+ابزار تخصصی سرویس دستگاه‌های اندرویدی، به‌ویژه در برخی گردش‌کارهای چیپست.
+
+کیفیت: بالا
+
+[وب‌سایت سازنده را بررسی کن](https://pandorabox.org/?utm_source=chatgpt.com)
+
+### B. ابزارهای تخصصی چیپست و سرویس
+
+| نرم‌افزار                | حوزه تخصصی                                        |
+| ------------------------ | ------------------------------------------------- |
+| Infinity CM2             | MediaTek، Qualcomm، UNISOC                        |
+| NCK Box / NCK Pro        | سرویس چندبرندی                                    |
+| Sigma Plus               | سرویس دستگاه‌های سازگار                           |
+| Furious Gold             | سرویس موبایل                                      |
+| DC-Unlocker              | سرویس و شناسایی مودم‌ها و دستگاه‌های پشتیبانی‌شده |
+| HCU Client               | دستگاه‌های Huawei                                 |
+| EasyJTAG                 | سرویس تخصصی حافظه                                 |
+| UFI Box / UFI Software   | سرویس حافظه و دستگاه                              |
+| Medusa Pro               | سرویس تخصصی حافظه و برد                           |
+| Miracle Box              | سرویس چندبرندی                                    |
+| Thunder Tool             | سرویس دستگاه‌های اندرویدی                         |
+| Android Multi Tool (AMT) | سرویس چندبرندی                                    |
+| DFT Pro                  | ابزار سرویس موبایل                                |
+| DT Pro                   | ابزار سرویس موبایل                                |
+| TSM Tool                 | سرویس چندبرندی                                    |
+| TFM Tool Pro             | سرویس موبایل                                      |
+| EFT Dongle               | ابزار سرویس موبایل                                |
+| Avengers Box             | ابزار سرویس قدیمی و چندبرندی                      |
+| Volcano Box              | ابزار سرویس قدیمی                                 |
+| GPG Dragon               | ابزار سرویس قدیمی                                 |
+| RIFF Box                 | سرویس تخصصی برد و حافظه                           |
+| ATF Box                  | ابزار سرویس قدیمی                                 |
+| GSD Tool                 | سرویس چندبرندی                                    |
+
+توجه: برخی از این ابزارها قدیمی‌اند، برخی همچنان فعال هستند و برخی قابلیت‌هایشان به مدل، نسخه سیستم‌عامل، لایسنس و سرور سازنده وابسته است. اسم یک ابزار به معنی پشتیبانی از همه گوشی‌ها نیست.
+
+### C. ابزارهای پولی تخصصی سامسونگ
+
+| نام                       | کاربرد کلی                     |
+| ------------------------- | ------------------------------ |
+| Z3X Samsung Tool Pro      | سرویس سامسونگ                  |
+| Chimera Tool              | سرویس چندمنظوره سامسونگ        |
+| Octoplus Samsung          | سرویس سامسونگ                  |
+| SamKEY                    | سرویس‌های پشتیبانی‌شده سامسونگ |
+| EFT Samsung Module        | سرویس سامسونگ                  |
+| UnlockTool Samsung Module | سرویس سامسونگ                  |
+| Hydra Samsung Module      | سرویس سامسونگ                  |
+| Samsung Tool Pro          | ابزارهای سرویس سامسونگ         |
+| Easy Firmware Tools       | ابزارهای مرتبط با Firmware     |
+
+### D. ابزارهای تخصصی Xiaomi، Redmi و POCO
+
+| نام                 | کاربرد کلی                           |
+| ------------------- | ------------------------------------ |
+| Xiaomi Mi Flash Pro | مدیریت سرویس‌های Xiaomi              |
+| Xiaomi Flash Tool   | فلش Firmware                         |
+| UnlockTool          | سرویس چندبرندی                       |
+| Chimera Tool        | سرویس چندبرندی                       |
+| Hydra Tool          | سرویس چندبرندی                       |
+| UMT Xiaomi Module   | سرویس Xiaomi                         |
+| Pandora Tool        | سرویس دستگاه‌های سازگار              |
+| DFT Pro             | سرویس چندبرندی                       |
+| Xiaomi Auth Flash   | سرویس‌های مجاز مبتنی بر احراز دسترسی |
+
+### E. ابزارهای تخصصی Huawei و Honor
+
+| نام              | کاربرد کلی                               |
+| ---------------- | ---------------------------------------- |
+| DC-Unlocker      | شناسایی و سرویس دستگاه‌های پشتیبانی‌شده  |
+| HCU Client       | سرویس Huawei                             |
+| Sigma Plus       | سرویس Huawei و سایر برندهای پشتیبانی‌شده |
+| Chimera Tool     | سرویس چندبرندی                           |
+| EFT Pro          | سرویس چندبرندی                           |
+| Huawei HiSuite   | ابزار رسمی مدیریت و بازیابی              |
+| Huawei eRecovery | بازیابی سیستم‌عامل در دستگاه‌های سازگار  |
+
+### F. ابزارهای تخصصی iPhone و iPad
+
+![3uTools](https://images.openai.com/static-rsc-4/8ea0Ekiv93CtGE6NK_ek62U69jFF_lUzZtYfyBkCwBJixRlC_BBfpg17a4Z599BD3exUjoFjbv4N392kP8VJ7vqJwb4BqQKgTVNl8z3pnXY6ofQfhj5lhVDG4Cc1cdCMjeZtoqcLy5MC9ArCPGaN0_XfBsmADpDPY9lAJxb-BaYo7a_7bRqs13g2fzXy-_15?purpose=fullsize)
+
+3uTools
+
+ابزار چندمنظوره مدیریت آیفون، اطلاعات دستگاه، بکاپ، فلش و مدیریت فایل.
+
+رایگان با امکانات متنوع[وب‌سایت رسمی](https://www.3u.com/?utm_source=chatgpt.com)
+
+![iMazing Press Kit](https://images.openai.com/static-rsc-4/A4Iti4OiBUTPT6gPeOmISVp2qkqxgsnooOT8f6usa_Ggrqxtxq6eV2eqMdo9jzSeCsIUO6jp0_rjq2We8eF6NUSQDhsCB5ZGFkvLJ1sEflE6nQnSkNbsaOGWuB2Qk1Uh6gdN-GWZ2pkbR6V4SL_NAjurVMG3-Z1HFsu2WhCBNULiNSbkmzNNA6AUXwDsciPH?purpose=fullsize)
+
+iMazing
+
+مدیریت حرفه‌ای اطلاعات، بکاپ و انتقال داده‌های iPhone و iPad.
+
+تجاری[وب‌سایت رسمی](https://imazing.com/?utm_source=chatgpt.com)
+
+![What is tenorshare reiboot - minderlimfa](https://images.openai.com/static-rsc-4/EdYy8fWV7pbbge07JWQXrKHIPBeX1ijD0NyC48bvD6hGCWGTfT__sJcGrfLyWUjZmLOTrzYaS0QC6eekUOqCbrgAHZ0ifBe9lSGWNcUAROqCOvkinVDmlFHjHfvMmzCZvhbXj1E8kQZjx4Wv1lL3MFMRG4My6hrTQGDOBZZad2lmswh0T7SevrODGM5dtRCn?purpose=fullsize)
+
+Tenorshare ReiBoot
+
+ابزار بازیابی و عیب‌یابی سیستم‌عامل iOS.
+
+تجاری[وب‌سایت رسمی](https://www.tenorshare.com/products/reiboot.html?utm_source=chatgpt.com)
+
+![iMyFone Fixppo iOS Repair Tool-Windows para Windows - Baixe gratuitamente na Uptodown](https://images.openai.com/static-rsc-4/pWVVQsHpSL1ueWKm09CNZFnvcAwodqJjvt483o1h5fxCwMETaQ9JUld5yFsHtvLMDMZZZbc2LsCR4nSnaUjtpBQr7j6vOCrkmJ3u2YQR7CgZdicojzJwKI9FlIfriP5hO1AtsNz8qJ-e1qJqnl9Wp7vAJBL1P208qy8nHv9FEoEomvvocVMhXqkmgo9qdy3l?purpose=fullsize)
+
+iMyFone Fixppo
+
+ابزار بازیابی سیستم‌عامل iOS و برخی مشکلات نرم‌افزاری.
+
+تجاری[وب‌سایت رسمی](https://www.imyfone.com/ios-system-recovery/?utm_source=chatgpt.com)
+
+### ۳. نرم‌افزارهای پولی تعمیر و بازیابی سیستم‌عامل اندروید و iOS
+
+این دسته بیشتر برای کاربرانی است که می‌خواهند مشکلات سیستم‌عامل را با رابط گرافیکی برطرف کنند.
+
+| نرم‌افزار                     | سیستم‌عامل    | کاربرد                  |
+| ----------------------------- | ------------- | ----------------------- |
+| Dr.Fone - System Repair       | Android / iOS | تعمیر سیستم‌عامل        |
+| DroidKit                      | Android       | بازیابی و مدیریت دستگاه |
+| ReiBoot for Android           | Android       | بازیابی سیستم           |
+| iMyFone Fixppo                | iOS           | بازیابی iOS             |
+| AnyFix                        | iOS           | عیب‌یابی و بازیابی      |
+| Tenorshare UltData            | Android / iOS | بازیابی داده            |
+| iMyFone D-Back                | Android / iOS | بازیابی داده            |
+| PhoneRescue                   | Android / iOS | بازیابی اطلاعات         |
+| FonePaw Android Data Recovery | Android       | بازیابی اطلاعات         |
+| Wondershare Dr.Fone           | Android / iOS | مدیریت و بازیابی        |
+| iCareFone                     | iOS           | مدیریت و انتقال اطلاعات |
+| FoneLab                       | Android / iOS | مدیریت و بازیابی داده   |
+
+بسیاری از این نرم‌افزارها فقط بخشی از قابلیت‌ها را رایگان ارائه می‌کنند. ادعاهای تعمیر بدون پاک شدن اطلاعات را تضمین‌شده فرض نکن؛ بعضی عملیات‌ها ممکن است باعث حذف اطلاعات شوند.
+
+### ۴. ابزارهای تخصصی حافظه و تعمیرات سطح پایین
+
+این دسته کمی متفاوت است؛ بعضی از آن‌ها علاوه بر نرم‌افزار، به تجهیزات سخت‌افزاری مثل باکس، دانگل، پروگرامر یا ابزارهای اتصال به برد نیاز دارند.
+
+| ابزار             | حوزه فعالیت                      |
+| ----------------- | -------------------------------- |
+| EasyJTAG Plus     | سرویس حافظه                      |
+| UFI Box           | سرویس حافظه و Firmware           |
+| Medusa Pro II     | سرویس تخصصی حافظه                |
+| JCID              | تجهیزات و نرم‌افزار سرویس موبایل |
+| QianLi            | ابزارهای تخصصی تعمیر موبایل      |
+| ZXW Tools         | نقشه و شماتیک برد                |
+| Wuxinji           | نقشه و اطلاعات تعمیرات برد       |
+| Borneo Schematics | شماتیک و اطلاعات تعمیراتی        |
+| OpenBoardView     | مشاهده Boardview                 |
+| Phoneboard        | مشاهده نقشه‌های برد پشتیبانی‌شده |
+
+این‌ها را نباید همگی نرم‌افزار فلش دانست؛ تعدادی از آن‌ها ابزارهای سخت‌افزاری یا پایگاه داده تعمیراتی هستند.
+
+### ۵. نرم‌افزارهای دریافت Firmware و فایل‌های سیستمی
+
+برای تعمیرکار نرم‌افزاری، پیدا کردن Firmware درست به‌اندازه خود ابزار فلش اهمیت دارد.
+
+| ابزار یا منبع               | کاربرد                             |
+| --------------------------- | ---------------------------------- |
+| SamFW                       | Firmware سامسونگ                   |
+| Samloader                   | دریافت Firmware سامسونگ            |
+| Frija                       | دریافت Firmware سامسونگ            |
+| Xiaomi Firmware Updater     | Firmware شیائومی                   |
+| MIUI ROM                    | رام‌های Xiaomi                     |
+| Google Factory Images       | ایمیج رسمی گوگل                    |
+| Google OTA Images           | بسته‌های OTA گوگل                  |
+| XDA Developers              | انجمن رام و توسعه اندروید          |
+| Android Open Source Project | سورس و مستندات اندروید             |
+| Firmware Mobi               | آرشیو و ابزارهای مرتبط با Firmware |
+
+### ۶. مقایسه نهایی ابزارهای مهم
+
+این جدول رتبه‌بندی تجربی من بر اساس گستردگی کاربرد، اعتبار ابزار و ارزش آن در یک مجموعه تعمیراتی است؛ نه نتیجه آزمایش یکسان تمام نسخه‌ها روی تمام گوشی‌ها.
+
+| نرم‌افزار              | هزینه            | ارزش تخصصی                    |
+| ---------------------- | ---------------- | ----------------------------- |
+| Android Platform-Tools | رایگان           |                               |
+| Odin                   | رایگان           |                               |
+| SP Flash Tool          | رایگان           |                               |
+| QFIL / QPST            | رایگان           | بسیار بالا                    |
+| Mi Flash               | رایگان           | بسیار بالا                    |
+| scrcpy                 | رایگان           | بسیار بالا                    |
+| 3uTools                | رایگان           | بسیار بالا برای iOS           |
+| Chimera Tool           | پولی             | بسیار بالا                    |
+| UnlockTool             | پولی             | بسیار بالا                    |
+| Hydra Tool             | پولی             | بسیار بالا                    |
+| UMT                    | پولی             | بالا                          |
+| Z3X                    | پولی             | بالا                          |
+| Octoplus               | پولی             | بالا                          |
+| Infinity CM2           | پولی             | بالا                          |
+| UFI Box                | پولی + سخت‌افزار | تخصصی                         |
+| EasyJTAG               | پولی + سخت‌افزار | تخصصی                         |
+| iMazing                | پولی             | بسیار بالا برای مدیریت iOS    |
+| Dr.Fone                | پولی             | کاربردی برای بازیابی و مدیریت |
+
+برای بررسی و مقایسه بیشتر می‌توانی این دو فهرست را هم ببینی:
+
+* [دایرکتوری ابزارهای حرفه‌ای GSM](https://unlockresellers.com/pages/gsmtools?utm_source=chatgpt.com)
+
+* [فهرست گسترده سرویس‌تول‌ها و لایسنس‌ها](https://black-gsm.com/cart/retail/server?utm_source=chatgpt.com)
+
+* [دایرکتوری ابزارهای فلش اندروید](https://www.flashtool.org/android/?utm_source=chatgpt.com)
+
+* [فهرست ابزارهای رایگان تعمیرکاران](https://cpschematicx.com/free-tools?utm_source=chatgpt.com)
+
+### ۷. پیشنهاد من برای ساخت مجموعه Teniment
+
+با توجه به اینکه پروژه OTG FlashTool را هم داری، به نظرم بهتر است مجموعه ابزارهای نرم‌افزاری‌ات را به شکل یک آرشیو طبقه‌بندی‌شده توسعه بدهی.
+
+### Teniment Mobile Repair Toolkit
+
+ساختار پیشنهادی یک مجموعه تخصصی تعمیرات نرم‌افزاری
+
+![Samsung Odin Flash Tool Download Latest Version](https://images.openai.com/static-rsc-4/sf6S0LTOET0EYdsnJaa1iQ-Hgx2OO9KlPQAQBFOKI8uSlDawbaUNNvl68uHZLEF9n9ykCTbtyeuqF0qyzpYy3Ei7ydh20q2zPZpe670xWYFXxvVQhbsQ8_-MpERYmPYMnnA-REqpinFecUsRf5z6i9tJy5eQNIodNZ6lkGP9zMkCLhr2Xg9cN4x0yfW3IfxW?purpose=fullsize)
+
+Samsung Tools
+
+Odin، Frija، Smart Switch
+
+![Install MIUI Fastboot ROM using Mi Flash Tool on Xiaomi, POCO, and Redmi Devices | The Custom Droid](https://images.openai.com/static-rsc-4/bAWgCEoy_iFx3nLnl1Qp0MK1v79lSqL8A-g8Hn-St3mstkl-jzvZmyctZGhyxDvLSPMzo0Jmm1MHLCux9oP7nfPcgs-zmCzGKa6gd2M-5lY8sXDVarVfIaK36zusBhgP8o7xnGhTY3uCnLdBbcR0Aubo4NzMdK1xEgvpbWO1LsMb-mJ0hY2IQ9B5HHiQP4n4?purpose=fullsize)
+
+Xiaomi Tools
+
+Mi Flash، Firmware Tools
+
+![SP Flash Tool for MediaTek: What is it, Download, and How to Use it | The Custom Droid](https://images.openai.com/static-rsc-4/0eXvfrZZIUnty5_OzLsLvwls45ccFAaLCbwcNcsuiDObWVhvtm5lCTO-R4acXowwBA6Ch3gZ5qro2dL3R1VCMis-OnFtooyOAV2sv9vtHAhoTan6_ewaUhww4ir6GKGR3GQMkhW-sSyF8JhzUSpc49Pc_x0J2iu0naFJNFa0fm4yqicNhX5EpUQY_Kv_buUT?purpose=fullsize)
+
+MTK Tools
+
+SP Flash Tool، MTK Client
+
+![高通sdm845_la2.0源码编译及使用QFIL刷机 - sheldon_blogs - 博客园](https://images.openai.com/static-rsc-4/1t2FJvQlpSvsJQF7iZre2jf1ER-2mnq77VZqlDT7a6u0b0dn1MhfB_w7lqO-iz_RmSXVuk2Sy-Ovf8kHNe7n5eWZ7-eNh-a8M6J83aL7_e-KZxQG3eii7d0qJExv5Kmxcp2OdapbrRfxMnJEGqjpCXof5kv7Vn913ECU3JhsRrItNNkjnp54COw0bVLpPbE0?purpose=fullsize)
+
+Qualcomm Tools
+
+QFIL، QPST
+
+![Qué es el modo fastboot de un móvil Android, para qué sirve y cómo entrar en él](https://images.openai.com/static-rsc-4/CCVlGNOFkPc3tzrGy4SHKSlw7bND-4SoR9rOaiNACpC2Vn3Ooez_OAtwO_5f0MOY_wH_eehIs3xFghYhZ-nOptFQrbr-2OPB3BJ23nocNofT3d-arf6Iz7IYNETYaF950CrZRNoon8H1D5oHSmQE5Civs5URv4IJUcwWLjFgjS8Y-caltcp7KL29N0Pi7-eS?purpose=fullsize)
+
+ADB & Fastboot
+
+ابزارهای ارتباطی و سیستمی
+
+![8 phần mềm kết nối iPhone với máy tính tốt nhất năm 2024](https://images.openai.com/static-rsc-4/1F55eqWE6IcM0MvCOL2vEh56_obspMIdf4nUSqX-rt0Ci7rDvZzjWHivCX7TMRpI5gECXVXFaB0DG8fZGZbYIqvkkRdEwLXpIJdCv0S3bvkJ6WLmQWXxfqxH_sgmrfYXZd8xQyVWae7cYBSlPcSbvjtiB_Ir8mSWZqU-OqCSwVSYpfwNFeRLcSgdTsUgu0Yg?purpose=fullsize)
+
+iOS Tools
+
+3uTools، iMazing، Apple Devices
+
+چند نکته مهم برای استفاده:
+
+* همیشه Firmware متناسب با مدل دقیق و منطقه دستگاه انتخاب کن.
+
+* قبل از هر عملیات، از اطلاعات قابل دسترس نسخه پشتیبان بگیر.
+
+* ابزارهای دستکاری IMEI، دور زدن قفل حساب و محدودیت‌های امنیتی را با تعمیر عادی اشتباه نگیر؛ فقط از مسیرهای مجاز سازنده و با احراز مالکیت استفاده کن.
+
+* ابزارهای ناشناس و نسخه‌های کرک‌شده ممکن است حاوی بدافزار باشند.
+
+* برای عملیات حساس، مستندات رسمی سازنده و محدودیت‌های بوت‌لودر را بررسی کن.
+
+### یک سؤال برای تکمیل فهرست
+
+می‌خواهم فهرست بعدی را دقیق‌تر و کاربردی‌تر آماده کنم: منظورت از تعمیر نرم‌افزاری بیشتر کدام حوزه است؟
+
+حوزه موردنظر
+
+همه موارد؛ دایرکتوری جامع
+
+فلش، نصب رام، تعمیر بوت و Unbrick
+
+ابزارهای تخصصی GSM
+
+ابزارهای برندمحور
+
+بازیابی اطلاعات و عیب‌یابی
+
+سیستم‌عامل کامپیوتر
+
+Windows 10 و 11
+
+Windows، Linux و macOS
+
+Android و Windows
+
+تهیه فهرست تخصصی‌تر
+
+هدف این است که در نهایت یک دایرکتوری واقعاً کاربردی داشته باشی، نه صرفاً فهرستی از اسم نرم‌افزارها.

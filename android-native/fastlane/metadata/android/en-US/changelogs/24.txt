@@ -1,0 +1,5 @@
+v3.2.0:
+• Added Samsung USB OTG CDC-ACM AT Modem engine (no root/PC): read firmware/CSC info (AT+DEVCONINFO / AT+PRECONFG=1,0), change Samsung CSC on Multi-CSC firmwares (AT+PRECONFG=2,<CSC>), and reboot via AT+CFUN=1,1.
+• Expanded built-in Samsung composite Modem/ACM PIDs & OEM Fastboot driver labels.
+• Upgraded Fastboot engine: Zero-Length Packet (ZLP) safe read handling, image magic validation (blocks compressed .lz4/.zip/.tar archives), live getvar inspector, quick Fastbootd & Slot A/B switchers, and Fail-Closed confirmation guard on critical partitions (efs, persist, nvram, userdata, etc.).
+• Added a separate collapsed-by-default Comprehensive OTG Download Mode Reference Guide with an arrow toggle in the Guide tab (BL/AP/CP/CSC vs HOME_CSC, A/B & Android TV notes, background tips, troubleshooting & FAQ).

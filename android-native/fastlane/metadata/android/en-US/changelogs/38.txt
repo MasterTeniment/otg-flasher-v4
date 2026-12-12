@@ -1,0 +1,2 @@
+- Fixed a POSIX shell syntax bug (.replace("\n", "; ") producing invalid then;/do;/else; tokens) in Custom Recovery environment detection and Recovery partition backup/restore probing that caused both TWRP and ClockworkMod (CWM) to fail to recognize twrp CLI, /sdcard, and /cache
+- Improved TWRP/OrangeFox/PBRP/SHRP and CWM/PhilZ/Carliv/AOSP recovery detection: auto-mounts /cache, /data, /sdcard, supports pure-sh df -k free-space parsing without awk, and checks twrp install exit code and updater errors accurately

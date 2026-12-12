@@ -1,0 +1,4 @@
+Release v3.2.10:
+- Hardened Android 14 / One UI 6.1 (Knox 3.10) startup lifecycle: guarded UsbManager lookup, BroadcastReceiver registration fallback, Intent parcelable extraction, and one-time delayed POST_NOTIFICATIONS prompt
+- Fixed concurrent SimpleDateFormat race condition in addLog() and ensured background update/USB threads catch Throwable safely
+- Added built-in persistent UncaughtException crash-trace recorder and Crash Recovery Dialog so any unexpected crash details can be copied or sent directly

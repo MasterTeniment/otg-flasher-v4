@@ -1,0 +1,6 @@
+{
+  "name": "فلش‌ادین — فلشر موبایل به موبایل WebUSB",
+  "description": "ابزار تحت وب فلش فریمور سامسونگ (پروتکل Odin/Loke) از طریق کابل USB-C و OTG از یک گوشی به گوشی دیگر بدون نیاز به کامپیوتر.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

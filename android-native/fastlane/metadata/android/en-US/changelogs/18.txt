@@ -1,0 +1,4 @@
+- Added automatic .tar.md5 checksum integrity verification before Download Mode flashing.
+- Added Real A/B partition & target slot selection (Auto / Slot A / Slot B / Both) plus interactive pre-flash partition checkboxes for newer Samsung devices (e.g. A55, A36, S25).
+- Added Erase Userdata, TFlash SD card mode, PIT Re-Partition flashing (custom .pit or extracted from CSC), and standalone Download Mode Reboot to System button.
+- Added optional Android TV Leanback compatibility across all architectures.

@@ -1,0 +1,3 @@
+v3.4.0:
+- Added full Shizuku / Sui integration (opt-in Root/Sui uid=0 for Flashify Multi-Queue & partition backups + non-root ADB Shell uid=2000 for dumpsys usb & device inspection).
+- Expanded app localization from 2 to 14 major world languages (Persian, English, Arabic, Turkish, Chinese, Russian, Spanish, French, German, Portuguese, Hindi, Indonesian, Japanese, Korean) with lazy loading for zero 32-bit ART overhead.

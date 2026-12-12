@@ -1,0 +1,4 @@
+- رفع مشکل برگشتن خودکار فایل انتخاب‌شده هنگام زدن دکمه ضربدر (×) در ADB Sideload و حذف پیام اشتباه فایل قبلی پس از انتخاب فایل جدید
+- رفع خطای گزارش کاذب ۱۰۰٪ در حالت ADB Sideload روی ریکاوری‌های قدیمی و کلاسیک (CWM / PhilZ / Carliv / اندروید ۴) هنگام بسته شدن زودهنگام minadbd (A_CLSE با ۰ بایت)، همراه با ارسال مستقیم پروتکل کلاسیک sideload:<size> پیش از sideload-host و تایید/نمایش پیام‌های ریکاوری
+- جلوگیری از اجرای هم‌زمان و تکراری عملیات با قفل همگام‌سازی فوری دکمه‌ها پیش از شروع دستورات ADB، Sideload، ریکاوری و Fastboot
+- پشتیبانی جامع از تمام ریکاوری‌های کاستوم: خانواده TWRP (OrangeFox، PitchBlack/PBRP، SkyHawk/SHRP، RedWolf، Pterodon، OrangeWolf)، ریکاوری‌های کلاسیک (CWM، PhilZ Touch، Carliv، 4EXT، Amon_RA، RZ) و LineageOS / CyanogenMod / OmniROM / AOSP / FastbootD با تشخیص خودکار روش نصب، پاک‌سازی کش و اسکریپت‌های extendedcommand و OpenRecoveryScript

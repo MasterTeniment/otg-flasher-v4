@@ -1,0 +1,4 @@
+v3.2.2:
+• Added Restart (normal system reboot), Qualcomm EDL (9008) with safety black-screen prompt, and Safe Mode buttons to the ADB Control card.
+• Added Safe Mode handler supporting custom recovery (recovery::), rooted targets (su/setprop), and an automatic Power Menu prompt with hardware Volume-Down guidance on non-rooted stock Android devices.
+• Added Recovery, Bootloader, and EDL (oem edl -> reboot-edl) quick-reboot buttons to the Fastboot Flasher card.

@@ -1,0 +1,3 @@
+- Reset stuck progress indicator cleanly whenever a transfer or validation fails
+- Redesigned USB Connection Status card so status/error details, ADB mode badge, and driver label span full width without text clipping
+- Highlighted validation/flash error messages clearly inside the status card
