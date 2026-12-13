@@ -1,0 +1,2 @@
+- Added a helpful tip in both the Magisk Root Toolkit card and Guide explaining that Magisk.apk is usually already flashable as-is in Custom Recovery (TWRP/OrangeFox) and ADB Sideload without needing .apk-to-.zip conversion.
+- Added APK MIME support to the Custom Recovery and ADB Sideload file pickers so Magisk.apk can be selected directly.

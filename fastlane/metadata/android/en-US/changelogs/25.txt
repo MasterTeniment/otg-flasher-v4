@@ -1,0 +1,4 @@
+v3.2.1:
+• Added live Cancel button on the active progress bar to safely abort running transfers (ADB Sideload, TWRP Direct Flash, ADB Push, APK Install, APK-to-ZIP conversion, Fastboot RAM download before flash write, and Download Mode between MD5 verification/handshake/partitions).
+• Added a dedicated "Cancel Sideload Mode" action so you can exit a waiting TWRP/recovery minadbd sideload screen cleanly over USB without unplugging or waiting for a timeout.
+• Added quick clear/deselect buttons (✕) for all selected files across Download Mode slots, TWRP Direct ZIP, ADB Push, Fastboot image, and ADB Sideload, plus a "Clear all" button for Download Mode 4-slot packages.

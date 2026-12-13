@@ -1,0 +1,11 @@
+OTG FlashTool is an open-source, offline-only Android utility built with Kotlin and Jetpack Compose for mobile-to-mobile firmware flashing and device servicing over a USB OTG cable—no PC and no root required.
+
+Key Features:
+- Direct USB Host Communication: Uses the official Android USB Host API (android.hardware.usb) across phones, tablets, and compatible Android TVs without root access or proprietary drivers.
+- Download Mode v2 & v3 Support: Flash 5-file firmware packages (BL, AP, CP, CSC / HOME_CSC, UMS) in .tar, .tar.md5, .lz4, .img, and .bin formats with automatic MD5 checksum verification, 1MB Enhanced Speed mode, PIT inspection/smart CSC re-partitioning, Real A/B slot & per-partition selection, Erase Userdata, TFlash mode, 4 post-flash power modes (Reboot, Redownload, Shutdown, Stay), Wireless TCP 13579 (Galaxy Watch), and USB Hub concurrent multi-device flashing.
+- Built-in ADB, Custom Recovery, Sideload & Fastboot: Execute ADB shell commands, 1-click Direct Flash ZIPs in TWRP/OrangeFox custom recovery, transfer any file via ADB Push (Sync), flash via ADB Sideload, install APKs via OTG, convert Magisk APK to flashable ZIP locally, reboot target devices, and flash Fastboot images directly from your host device.
+- Universal Built-in USB Drivers: Preconfigured VID/PID & interface filters for Samsung (Download Mode + Composite ADB/MTP), Google/AOSP, Qualcomm, MediaTek, Unisoc, Xiaomi, OnePlus, Oppo/Realme, Vivo, Huawei, Motorola, Sony, LG, and more.
+- Safe File Picker (SAF): Uses Android Storage Access Framework without requesting broad all-files storage access.
+- Foreground Service Protection: Maintains a persistent dataSync notification and WakeLock during transfers to prevent interruptions.
+- Bilingual Interface: Built-in English (LTR) and Persian (RTL) UI with instant switching.
+- Privacy First: 100% local flashing & zero trackers/ads (INTERNET is used strictly for local Wi-Fi TCP 13579 Wireless Download Mode and optional, non-intrusive GitHub release checks; bug reports are strictly user-initiated).

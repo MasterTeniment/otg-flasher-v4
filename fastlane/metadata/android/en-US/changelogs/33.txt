@@ -1,0 +1,5 @@
+Release v3.2.9:
+- Fixed ADB Push, TWRP Direct ZIP Flash, and ADB Sideload hanging at 0%/1% on OTG: A_WRTE chunk framing now stays below 4096B and never lands on an exact 512B USB Bulk maxPacketSize boundary, ensuring clean short-packet DMA completion on MediaTek xHCI hosts and Exynos/Qualcomm gadgets
+- Added O(1) ZIP Central Directory pre-validation (no full archive decompression at 0% on large ROMs) and preferred /tmp RAM staging in Custom Recovery when sufficient memory is available
+- Promoted an active ADB Sideload card straight to the top during sideload:: mode with automatic ZIP sync from TWRP selection and a collapsed drawer for disabled non-sideload tools
+- Hardened SD Card & USB Flash Drive (SAF) support with persistable read permissions, AFD/statSize + stream size fallbacks, deeper SafTreeBrowser scan, persistent sequential cursor in ADB Sideload, and 4-arg bulkTransfer in Fastboot

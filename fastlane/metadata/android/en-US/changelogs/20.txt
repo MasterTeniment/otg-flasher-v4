@@ -1,0 +1,4 @@
+- Fix ADB & ADB Sideload buffered RX framing, reboot ACK sync, endpoint halts, and persistent RSA keys (fixes TWRP & Samsung recovery timeouts)
+- Add Direct Custom Recovery (TWRP/OrangeFox) 1-click ZIP installer (ADB Sync push + twrp install), ADB Push for any file, Auto-Enter Sideload, Wipe Cache/Dalvik, and Direct APK install
+- Inject universal OEM & chipset USB drivers in device_filter & UsbDriverRegistry (Samsung Composite ADB/MTP, Google/AOSP, Qualcomm, MediaTek, Unisoc, Xiaomi, OnePlus, Oppo, Vivo, Huawei, Motorola, Sony, LG, etc.)
+- Add optional non-intrusive Update Checker in Settings (zero forced popups) and user-initiated Bug Report & USB Log sender

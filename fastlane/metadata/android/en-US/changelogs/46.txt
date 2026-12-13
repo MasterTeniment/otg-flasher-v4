@@ -1,0 +1,7 @@
+OTG FlashTool v4.0.0:
+- Added Bugjaeger-style Live Target Screen Mirror + Remote Key/Tap Control for broken-touch phones over ADB OTG.
+- Added aShell You-style Live Logcat Viewer with V/D/I/W/E priority filtering, keyword search & .txt export.
+- Added Xiaomi/AOSP flash_all.sh & flash_all.bat parser inside Multi-Brand Fastboot Package Inspector (ROM Flasher / NekoFlash).
+- Added Unisoc/Spreadtrum HDLC (0x7E + CRC16-CCITT) BootROM probe, .pac parser & partition binary extractor (spd_dump).
+- Added Sony Xperia S1 packet builder + GordonGate PIDs (0xB00B/0x51DA) + .ftf/.sin inspector (Newflasher / Xperia Flashtool).
+- Added AnyKernel3 ZIP inspector (Kernel Flasher), streaming MD5/SHA-1/SHA-256/CRC32 checker & USB-Serial UART adapter detection (Androfus).

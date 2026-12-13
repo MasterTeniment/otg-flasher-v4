@@ -1,0 +1,7 @@
+OTG FlashTool v4.0.0:
+- افزودن نمایشگر زنده صفحه گوشی دوم (Screenshot Mirror) + کنترل کلیدها و لمس X,Y برای گوشی‌های تاچ‌شکسته روی OTG (الهام‌گرفته از Bugjaeger).
+- افزودن مانیتور زنده Logcat با فیلتر سطح V/D/I/W/E، جستجوی تگ و خروجی متنی در پوشه Downloads (الهام‌گرفته از aShell You).
+- افزودن خواندن و اجرای خودکار اسکریپت‌های flash_all.sh و flash_all.bat درون رام‌های شیائومی/AOSP (ROM Flasher / NekoFlash).
+- افزودن پروتکل واقعی Unisoc HDLC 0x7E + تحلیل‌گر و استخراج‌گر فایل‌های .pac (spd_dump).
+- افزودن پکت‌های S1 سونی + شناسه‌های 0x0FCE:0xB00B/0x51DA + تحلیل‌گر بسته‌های .ftf و .sin (Newflasher / Xperia Flashtool).
+- افزودن بررسی بسته‌های کرنل AnyKernel3 (Kernel Flasher)، هش‌سنج MD5/SHA-1/SHA-256/CRC32 و درایور مبدل‌های USB-Serial UART (Androfus).

@@ -1,0 +1,5 @@
+- Unified Firmware & Custom Recovery Library: Search any phone model/codename and fetch live official links for TWRP, OrangeFox, LineageOS ROM + Companion Images, crDroid OTA, matched MindTheGapps, Magisk, KernelSU, and SamFW.
+- In-App Direct Auto-Downloader with SHA-256 verification saved to Downloads/OTGFlashTool/<codename>/ and 1-tap Add to Flashify Multi-Queue.
+- All-In-One Model Playbook: Bootloader unlock steps, button combos, complete required files checklist, and step-by-step guide per phone model.
+- Wi-Fi TCP ADB (Port 5555) & Android 4.x / No-OTG Mode: Full ADB wireless transport alongside NetOdin Wireless plus dedicated Android 4.x & No-OTG guide.
+- Added legacy Android 4.x Samsung models (Galaxy S3, S4, S5) and Galaxy A54 5G presets.

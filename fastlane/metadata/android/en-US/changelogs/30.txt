@@ -1,0 +1,6 @@
+OTG FlashTool v3.2.6
+- Distinct USB Mass Storage detection (Flash Drives & Card Readers no longer misclassified as MTP_ONLY) with OTG cable health confirmation while keeping Android usb-storage active for SAF.
+- Built-in SAF USB Flash Drive & Folder Browser with 1-tap Samsung 5-file auto-load (BL/AP/CP/CSC/UMS/PIT) and ZIP/IMG loading.
+- Improved Scan & Connect device priority on USB Hubs (targets flashable phones ahead of flash drives).
+- Enhanced Recovery Backup/Restore partition scanner for uppercase platform by-name/RECOVERY and /etc/twrp.fstab / /etc/recovery.fstab (including mmcblk0p9).
+- Added TWRP Mount -> Disable MTP guidance when host locks Samsung 0x04E8:0x6860 cfg#1.

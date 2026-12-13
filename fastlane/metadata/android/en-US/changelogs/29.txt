@@ -1,0 +1,3 @@
+v3.2.5 — Landscape Scroll Fix & Multi-Config USB Switch (cfg#2)
+- Fixed landscape scrolling on Flash and ADB tabs by embedding the USB OTG status card inside each tab's scrollable container (and made BugReportDialog vertically scrollable).
+- Added immediate multi-configuration switching to cfg#2 (detaching cfg#1 kernel interfaces cleanly) plus full per-configuration descriptor diagnostics.

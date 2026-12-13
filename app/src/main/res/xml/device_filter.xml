@@ -1,0 +1,91 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Samsung Electronics (0x04E8 / 1256): Download Mode, ADB, MTP+ADB, CDC, Watch -->
+    <usb-device vendor-id="1256" product-id="26717" /> <!-- 0x685D Download Mode Main -->
+    <usb-device vendor-id="1256" product-id="26819" /> <!-- 0x68C3 Composite Download Mode -->
+    <usb-device vendor-id="1256" product-id="26113" /> <!-- 0x6601 Legacy Download Mode -->
+    <usb-device vendor-id="1256" product-id="26718" /> <!-- 0x685E CDC Modem / Download -->
+    <usb-device vendor-id="1256" product-id="26720" /> <!-- 0x6860 MTP + ADB / ACM -->
+    <usb-device vendor-id="1256" product-id="26721" /> <!-- 0x6861 Composite Diag + ACM -->
+    <usb-device vendor-id="1256" product-id="26723" /> <!-- 0x6863 USB Modem + Diag -->
+    <usb-device vendor-id="1256" product-id="26724" /> <!-- 0x6864 RNDIS + ADB -->
+    <usb-device vendor-id="1256" product-id="26725" /> <!-- 0x6865 MTP + ACM Modem -->
+    <usb-device vendor-id="1256" product-id="26726" /> <!-- 0x6866 Samsung ADB -->
+    <usb-device vendor-id="1256" product-id="26728" /> <!-- 0x6868 Composite ACM + NCM -->
+    <usb-device vendor-id="1256" product-id="26743" /> <!-- 0x6877 Samsung USB Composite -->
+    <usb-device vendor-id="1256" product-id="26793" /> <!-- 0x68A9 Exynos Download Mode -->
+    <usb-device vendor-id="1256" product-id="26715" /> <!-- 0x685B Samsung Mass Storage -->
+    <usb-device vendor-id="1256" /> <!-- Catch-all Samsung VID -->
+
+    <!-- Google / AOSP / Pixel / Nexus (0x18D1 / 6353) — also used by many TWRP/Custom Recoveries -->
+    <usb-device vendor-id="6353" product-id="20194" /> <!-- 0x4EE2 Google ADB / TWRP Recovery -->
+    <usb-device vendor-id="6353" product-id="20192" /> <!-- 0x4EE0 Google Fastboot -->
+    <usb-device vendor-id="6353" product-id="20199" /> <!-- 0x4EE7 MTP + ADB -->
+    <usb-device vendor-id="6353" product-id="53249" /> <!-- 0xD001 ADB Sideload -->
+    <usb-device vendor-id="6353" product-id="53261" /> <!-- 0xD00D Fastbootd / Bootloader -->
+    <usb-device vendor-id="6353" /> <!-- Catch-all Google VID -->
+
+    <!-- Universal Android ADB, Fastboot & CDC Interfaces -->
+    <usb-device class="255" subclass="66" protocol="1" /> <!-- Universal ADB -->
+    <usb-device class="255" subclass="66" protocol="3" /> <!-- Universal Fastboot -->
+    <usb-device class="2" />  <!-- USB CDC Control -->
+    <usb-device class="10" /> <!-- USB CDC Data -->
+
+    <!-- Chipset & Global Android OEM Vendor IDs -->
+    <usb-device vendor-id="1478" product-id="36872" /> <!-- 0x05C6:0x9008 Qualcomm EDL 9008 -->
+    <usb-device vendor-id="1478" product-id="36878" /> <!-- 0x05C6:0x900E Qualcomm RAMDump -->
+    <usb-device vendor-id="1478" product-id="37009" /> <!-- 0x05C6:0x9091 Qualcomm Diag+NMEA -->
+    <usb-device vendor-id="1478" />  <!-- 0x05C6 Qualcomm (EDL 9008, Diag, ADB, Fastboot) -->
+    <usb-device vendor-id="3725" product-id="3" />     <!-- 0x0E8D:0x0003 MTK BROM -->
+    <usb-device vendor-id="3725" product-id="8192" />  <!-- 0x0E8D:0x2000 MTK Preloader VCOM -->
+    <usb-device vendor-id="3725" product-id="8193" />  <!-- 0x0E8D:0x2001 MTK Preloader DA -->
+    <usb-device vendor-id="3725" product-id="8447" />  <!-- 0x0E8D:0x20FF MTK Fastboot/DA -->
+    <usb-device vendor-id="3725" />  <!-- 0x0E8D MediaTek (MTK BROM, Preloader, DA, ADB) -->
+    <usb-device vendor-id="6018" product-id="19712" /> <!-- 0x1782:0x4D00 Unisoc U2S Diag/FDL -->
+    <usb-device vendor-id="6018" product-id="15616" /> <!-- 0x1782:0x3D00 Unisoc BootROM -->
+    <usb-device vendor-id="6018" />  <!-- 0x1782 Unisoc / Spreadtrum -->
+    <usb-device vendor-id="4817" />  <!-- 0x12D1 Huawei / Honor / HiSilicon -->
+    <usb-device vendor-id="10007" /> <!-- 0x2717 Xiaomi / Redmi / Poco -->
+    <usb-device vendor-id="10864" /> <!-- 0x2A70 OnePlus -->
+    <usb-device vendor-id="8921" />  <!-- 0x22D9 Oppo / Realme -->
+    <usb-device vendor-id="11669" /> <!-- 0x2D95 Vivo / iQOO -->
+    <usb-device vendor-id="8888" />  <!-- 0x22B8 Motorola -->
+    <usb-device vendor-id="4046" product-id="44510" /> <!-- 0x0FCE:0xADDE Sony Xperia S1 Flashmode -->
+    <usb-device vendor-id="4046" product-id="45067" /> <!-- 0x0FCE:0xB00B Sony Xperia GordonGate S1 -->
+    <usb-device vendor-id="4046" product-id="20954" /> <!-- 0x0FCE:0x51DA Sony Xperia Service -->
+    <usb-device vendor-id="4046" product-id="3550" />  <!-- 0x0FCE:0x0DDE Sony Flashmode Legacy -->
+    <usb-device vendor-id="4046" />  <!-- 0x0FCE Sony Xperia (Flashmode / Fastboot / ADB) -->
+    <usb-device vendor-id="4100" product-id="25402" /> <!-- 0x1004:0x633A LG Download Mode (LAF) -->
+    <usb-device vendor-id="4100" product-id="25375" /> <!-- 0x1004:0x631F LG Composite / LAF -->
+    <usb-device vendor-id="4100" />  <!-- 0x1004 LG Electronics -->
+    <usb-device vendor-id="2996" />  <!-- 0x0BB4 HTC -->
+    <usb-device vendor-id="2821" />  <!-- 0x0B05 ASUS / ROG -->
+    <usb-device vendor-id="6127" />  <!-- 0x17EF Lenovo -->
+    <usb-device vendor-id="6610" />  <!-- 0x19D2 ZTE / Nubia / RedMagic -->
+    <usb-device vendor-id="1161" />  <!-- 0x0489 Nokia / Foxconn -->
+    <usb-device vendor-id="11780" /> <!-- 0x2E04 HMD Global / Nokia -->
+    <usb-device vendor-id="11022" /> <!-- 0x2B0E Nothing / CMF -->
+    <usb-device vendor-id="10981" /> <!-- 0x2AE5 Fairphone -->
+    <usb-device vendor-id="10821" /> <!-- 0x2A45 Meizu -->
+    <usb-device vendor-id="11799" /> <!-- 0x2E17 Nothing / Essential -->
+    <usb-device vendor-id="7099" />  <!-- 0x1BBB TCL / Alcatel / BlackBerry -->
+    <usb-device vendor-id="13175" /> <!-- 0x3377 Transsion (Infinix / Tecno / itel) -->
+    <usb-device vendor-id="1245" />  <!-- 0x04DD Sharp -->
+    <usb-device vendor-id="1282" />  <!-- 0x0502 Acer -->
+    <usb-device vendor-id="1154" />  <!-- 0x0482 Kyocera -->
+    <usb-device vendor-id="8711" />  <!-- 0x2207 Rockchip -->
+    <usb-device vendor-id="7994" />  <!-- 0x1F3A Allwinner -->
+    <usb-device vendor-id="2389" />  <!-- 0x0955 NVIDIA Shield / Tegra -->
+    <usb-device vendor-id="32903" /> <!-- 0x8087 Intel Android -->
+    <usb-device vendor-id="4120" />  <!-- 0x1018 Sharp Legacy -->
+    <usb-device vendor-id="1221" />  <!-- 0x04C5 Fujitsu -->
+    <usb-device vendor-id="7413" />  <!-- 0x1CF5 / BlackBerry -->
+    <usb-device vendor-id="1307" />  <!-- 0x051B Samsung Legacy -->
+    <usb-device vendor-id="7531" />  <!-- 0x1D6B Linux Foundation Gadget -->
+
+    <!-- USB-Serial UART Repair Adapters (Androfus / Hardware Console Support) -->
+    <usb-device vendor-id="1027" />  <!-- 0x0403 FTDI FT232 UART -->
+    <usb-device vendor-id="4292" />  <!-- 0x10C4 Silicon Labs CP210x UART -->
+    <usb-device vendor-id="6790" />  <!-- 0x1A86 WCH CH340/CH341 UART -->
+    <usb-device vendor-id="1659" />  <!-- 0x067B Prolific PL2303 UART -->
+</resources>

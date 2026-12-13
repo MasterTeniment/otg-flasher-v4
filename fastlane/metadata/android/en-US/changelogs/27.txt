@@ -1,0 +1,3 @@
+v3.2.3:
+• Added Recovery Partition Backup & Restore (.img): pull and save the target phone's recovery.img over OTG via ADB Sync RECV (Custom Recovery or Rooted ADB), and restore any saved recovery.img cleanly via ADB/TWRP or Fastboot with header/size verification and confirmation guard.
+• Hardened composite USB interface claiming (e.g. Samsung 0x04E8:0x6860 with 5 interfaces): added multi-step attach-race retry backoff, USB configuration reset fallback, connection reopen fallback, and full interface descriptor diagnostics.

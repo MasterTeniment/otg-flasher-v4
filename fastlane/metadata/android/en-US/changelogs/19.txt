@@ -1,0 +1,6 @@
+- Added Wireless Download Mode over local Wi-Fi TCP port 13579 (e.g. Galaxy Watch at 192.168.49.1:13579).
+- Added Enhanced Speed Mode (1MB Loke v3+ file part transfers with automatic safe 128KB fallback).
+- Added 5th UMS (USERDATA) firmware slot and Smart Auto Re-Partition from regular non-HOME CSC packages.
+- Added 4 selectable post-flash power modes (Reboot, Redownload, Shutdown, Stay) and standalone power controls.
+- Added concurrent USB Hub multi-target flashing with live per-device progress status.
+- Improved tolerant TAR parser with GNU/POSIX base-256 sizes and Magisk-patched tar compatibility.

@@ -1,0 +1,1 @@
+- افزودن چک‌سام رسمی SHA-256 برای Gradle 8.7 در gradle/wrapper/gradle-wrapper.properties جهت تایید کامل امنیت بیلد در F-Droid.

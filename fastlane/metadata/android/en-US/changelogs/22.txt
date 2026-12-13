@@ -1,0 +1,4 @@
+- Added pre-flight ZIP/update-binary check before TWRP Direct Install & ADB Sideload so raw .img or zipped .img files show a clear Install Image / .tar guide instead of TWRP "Invalid zip file format!"
+- Handled twrp sideload USB reconnect cleanly without logging spurious -1 header errors
+- Added inline ADB Sideload notice inside the Custom Recovery / ADB Push card + live ADB mode indicator in the USB Status card
+- Fixed Persian RTL Bidi rendering in the TopAppBar, USB Driver label, and LTR path/command inputs (ADB Push, ADB Shell, Fastboot, Wireless IP)

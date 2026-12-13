@@ -1,0 +1,4 @@
+Release v3.2.11:
+- Fixed immediate startup crash (java.lang.VerifyError in AppStrings / UiStrings on Android 14 ART) caused by the UiStrings data class exceeding Android DEX's 255-argument constructor/copy register limit
+- Refactored UiStrings into a zero-argument Kotlin interface implemented by object instances (eliminating synthetic constructor and copy$default parameter limits permanently)
+- Includes all Android 14 / One UI 6.1 lifecycle hardening and crash-trace recovery dialog from v3.2.10

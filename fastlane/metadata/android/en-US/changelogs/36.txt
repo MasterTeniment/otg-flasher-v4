@@ -1,0 +1,3 @@
+Release v3.2.12:
+- Added automatic Host & Target device hardware/OS diagnostics collector (manufacturer, brand, model, device, hardware/board, Android version/SDK, Security Patch, build display & fingerprint, supported ABIs, CPU cores, kernel, RAM, USB Host capability, and active Download Mode/ADB/Fastboot/Samsung AT Modem/USB VID:PID details)
+- Displayed auto-extracted phone & USB specs directly inside the Bug Report dialog, Settings/About card (with 1-tap copy), startup logs, Logs copy export, and Crash Recovery traces

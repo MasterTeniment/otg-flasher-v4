@@ -1,0 +1,1 @@
+- Added Gradle 8.7 distributionSha256Sum verification checksum to gradle/wrapper/gradle-wrapper.properties for full F-Droid build integrity compliance.

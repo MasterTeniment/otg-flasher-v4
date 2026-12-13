@@ -1,0 +1,6 @@
+v3.3.0
+- Added new "Root" bottom navigation tab with strict opt-in Root control (never prompts su at launch).
+- Added Flashify-style multi-file simultaneous selection & ordered flash queue (multiple ZIPs + boot/init_boot/recovery/vendor_boot/dtbo/vbmeta images) for Host Root and Target OTG (TWRP/OrangeFox/CWM or rooted target Android via ADB su).
+- Added Smart Device Spec & Custom Recovery / Custom ROM Finder (TWRP, OrangeFox, PBRP, SHRP, LineageOS, crDroid, PixelOS, Evolution X, GrapheneOS, Xiaomi.eu, Treble GSI) with "Which phone is this for?" codename selector and live official check.
+- Added Huawei & Honor UPDATE.APP partition parser/extractor, Fastboot OEM unlock/info, and Kirin COM 1.0 USB detection.
+- Added Global Free & Paid Repair Boxes & Dongles Hub with direct in-app OTG tool bridges.

@@ -1,0 +1,6 @@
+v3.5.0 — Universal Multi-Brand Flashing Engine:
+• Added Motorola / Lenovo flashfile.xml & servicefile.xml parser + streaming OTG batch Fastboot flasher.
+• Added Google Pixel Factory ZIP & multi-image Fastboot .zip archive inspection/flashing.
+• Added dedicated brand profiles & 1-tap OEM bootloader commands for Motorola, Google Pixel, OnePlus, OPPO/Realme, Vivo/iQOO, Nothing/CMF, Sony Xperia, LG, ASUS/ROG, Nokia/HMD, HTC, ZTE/Nubia/RedMagic, Infinix/Tecno/itel, Fairphone, and Meizu.
+• Added live USB OTG chipset handshakes for Qualcomm EDL 9008 (Sahara), MediaTek BROM/Preloader, Sony S1 Flashmode, LG LAF Download Mode & Unisoc U2S.
+• Expanded Recovery/ROM Finder presets & repair toolkit catalog.

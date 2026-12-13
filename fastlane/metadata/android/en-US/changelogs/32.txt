@@ -1,0 +1,6 @@
+v3.2.8:
+- Comprehensive fix for USB detection, re-attach, and file transfer regressions since v3.2.0.
+- Fixed bindDevice() scanning across all USB configurations (cfg#1/cfg#2) so composite devices never bind MTP endpoints instead of ADB/CDC.
+- Added Download Mode PID guard (0x68C3, etc.), removed unsolicited EP0 CLEAR_FEATURE / companion CDC claims on ADB/Fastboot, and guarded setConfiguration() switches.
+- Added Activity onNewIntent/onResume USB refresh, async detach cleanup, and connection epoch guards so fast USB reboots/re-plugs are never dropped by stale threads.
+- Fixed ADB Sync / Sideload & Download Mode SAF non-seekable FileDescriptor fallback, 4-arg bulkTransfer offset-0 handling, /sdcard write probing, and indeterminate progress bar animation.

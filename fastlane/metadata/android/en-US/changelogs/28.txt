@@ -1,0 +1,4 @@
+v3.2.4 — Composite Samsung USB Host Fallback & Claim Diagnostics
+- Added automatic Samsung AT Modem (#2) fallback when ADB interface #3 is locked by host services (e.g., MTP / Smart Switch / competing OTG tools) on composite Samsung devices (0x04E8:0x6860).
+- Added matching-configuration selection and extended One UI / MediaTek xHCI settle delays during interface claiming.
+- Improved Samsung vendor-specific MTP (0xFF/0xFF/0x00) detection and added per-interface claim diagnostic probing on connection failures.

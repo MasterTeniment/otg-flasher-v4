@@ -1,0 +1,6 @@
+- Pro Repair Suite (Root/ADB/OTG): Added Native AOSP payload.bin & OTA ZIP Partition Dumper (CrAU + XZ/BZ2 + SHA-256 verification).
+- Anti-IMEI Loss Vital Partition Backup: 1-tap encrypted-manifest SHA-256 backup of efs, sec_efs, modemst1/2, nvram, nvdata, persist & proinfo.
+- Qualcomm EDL (Sahara + Firehose XML) & MediaTek BROM/Scatter Unbrick Inspector over USB OTG.
+- Split APK Bundle Installer (.apks/.xapk/.apkm) & No-Root Smart Debloater with 1-tap Undo.
+- Samsung Knox 0x1 -> 0x0 OS Runtime Spoofer (Root resetprop + persistent Magisk boot script & 1-tap Revert; honest hardware eFuse note).
+- Bootloop Crash/pstore/dmesg Analyzer, Hardware Diagnostics Report & Persistent Terminal Quick Macros.

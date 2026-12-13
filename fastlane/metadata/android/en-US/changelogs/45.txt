@@ -1,0 +1,12 @@
+v3.9.0 — MediaTek Preloader Reboot & Dual-Mode App-to-App Peer Link
+
+- MediaTek Preloader / BROM Reboot:
+  - Added direct MediaTek Preloader reboot buttons in ADB, Fastboot (`oem reboot-preloader` + `reboot-preloader` fallback), Hybrid Recovery Power Matrix, and Pro Toolkit Chipset Unbrick card.
+  - Added Preloader VCOM (`0E8D:2000`/`2001`) detection & `READY` handshake fallback alongside MediaTek BootROM (`0003`) in ChipsetUnbrickEngine.
+- Dual-Mode Operation: Standalone + App-to-App Peer Link:
+  - Preserved 100% independent Standalone single-phone mode as default.
+  - Added LAN App-to-App Peer Link (`Host Controller` <-> `Target Listener`) over Wi-Fi / Hotspot using UDP Auto-Discovery and PIN-protected TCP streaming:
+    - Beam files or the entire Multi-Queue with SHA-256 verification into `Downloads/OTGFlashTool/PeerReceived` + auto-queueing.
+    - Read live peer hardware telemetry & load the target codename directly into the Firmware Library.
+    - Opt-in remote shell & remote reboot actions (including MTK Preloader & EDL).
+    - 1-tap Self-APK export & direct OTG ADB installation onto a 2nd phone.

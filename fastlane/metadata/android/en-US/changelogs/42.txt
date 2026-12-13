@@ -1,0 +1,8 @@
+• Termux-style Interactive Terminal Emulator:
+  - Multi-tab sessions, persistent working directory (cd/pwd), command history, extra-keys bar & Ctrl+C stop
+  - Supports 4 modes: Host Shell (/system/bin/sh + Termux prefix lookup), Host Root (su), Shizuku/Sui, and 2nd Phone OTG ADB remote shell
+• Unified Hybrid Custom Recovery Suite (TWRP + OrangeFox + PBRP + SHRP + CWM + PhilZ + Lineage):
+  - Works even on locked/stock phones without a custom recovery via ADB, FastbootD, Shizuku or Root
+  - Stock APK installer, vbmeta AVB/dm-verity flag patcher, no-root app cache wipe & APK backup, raw dd partition backup, A/B slot switcher, Magisk module bootloop rescue, SELinux Fix Contexts, Lockscreen DB rescue & full Reboot Matrix
+• Multi-Brand Flashing Engine (Motorola XML, Pixel/Fastboot ZIP, EDL/BROM/Sony/LG/Unisoc probes)
+• Automated GitHub Release notes directly from Fastlane changelogs

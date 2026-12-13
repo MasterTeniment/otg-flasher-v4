@@ -1,0 +1,4 @@
+OTG FlashTool v3.2.7
+- Fix ADB Sync (TWRP Direct Flash & ADB Push) and ADB Sideload 30s timeout (-1) and frozen progress bar on devices advertising maxdata=262144 (such as Galaxy J7 Prime on7xelte / Exynos 7870 OrangeFox/TWRP).
+- Enforce universal 4096-byte single-URB A_WRTE chunks (preventing Linux 3.18 kernel f_adb/f_fs 64KB DMA stalls) and flush SYNC SEND metadata before streaming file data.
+- Smooth throttled per-ACK progress reporting with animated indeterminate bar during preparation/verification and clearer remote FAIL/timeout diagnostics.

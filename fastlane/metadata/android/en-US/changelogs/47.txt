@@ -1,0 +1,9 @@
+v4.1.0:
+- Added Stock ROM Restore, Clean Unroot & Patched AP Clean Install Workflow:
+  • Extract boot.img / init_boot.img (.lz4 supported) from Samsung AP_*.tar(.md5) into Downloads/OTGFlashTool/PatchedAP/ ready for Magisk patching.
+  • 1-tap Root Manager launcher (Magisk / KernelSU / APatch) and direct Odin slot router (BL + Patched AP + CP + Clean CSC) to the Flash tab.
+  • Clean self-unroot & Custom ROM -> Stock / Rooted Stock restoration for rooted hosts (Magisk stock boot backup, raw image dd, module cleanup, OpenRecoveryScript).
+  • Mandatory Bootloader Unlock & Anti-Relock warning banners and confirmation guards.
+- Clarified Built-in Root Checker across Root & Stock tabs (no external Root Checker APK needed).
+- Expanded Firmware & Recovery Library model database and smart model-number resolver (Samsung SamFW, Xiaomi/Redmi/POCO XM Firmware Updater, Pixel Factory Images, OnePlus, Motorola, Sony).
+- Upgraded Guide tab with Anti-FRP Flashing Checklist and Beginner Zero-to-Hero Step-by-Step Walkthrough + Android 4.x / No-OTG solutions.
