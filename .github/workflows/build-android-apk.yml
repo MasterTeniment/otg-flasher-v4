@@ -26,10 +26,10 @@ jobs:
       - name: Detect Android Gradle project
         id: detect_dir
         run: |
-          if [ -f "settings.gradle.kts" ]; then
-            echo "dir=." >> "$GITHUB_OUTPUT"
-          elif [ -f "android-native/settings.gradle.kts" ]; then
+          if [ -f "android-native/settings.gradle.kts" ]; then
             echo "dir=android-native" >> "$GITHUB_OUTPUT"
+          elif [ -f "settings.gradle.kts" ]; then
+            echo "dir=." >> "$GITHUB_OUTPUT"
           else
             ZIP_FILE=$(ls -1 *OTGFlashTool*.zip *.zip 2>/dev/null | head -n 1 || true)
             if [ -n "$ZIP_FILE" ]; then
@@ -85,11 +85,27 @@ jobs:
           RELEASE_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           RELEASE_KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
           RELEASE_KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
-        run: gradle assembleRelease --stacktrace
+        run: |
+          set -o pipefail
+          LOG="${{ runner.temp }}/gradle-release.log"
+          if ! gradle assembleRelease --stacktrace --console=plain 2>&1 | tee "$LOG"; then
+            grep -E '^e: ' "$LOG" | head -n 30 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
 
       - name: Build Debug APK
         working-directory: ${{ steps.detect_dir.outputs.dir }}
-        run: gradle assembleDebug --stacktrace
+        run: |
+          set -o pipefail
+          LOG="${{ runner.temp }}/gradle-debug.log"
+          if ! gradle assembleDebug --stacktrace --console=plain 2>&1 | tee "$LOG"; then
+            grep -E '^e: ' "$LOG" | head -n 30 | while IFS= read -r line; do
+              echo "::error::${line}"
+            done
+            exit 1
+          fi
 
       - name: Prepare APK artifacts
         id: artifacts

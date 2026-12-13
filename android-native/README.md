@@ -12,7 +12,7 @@
 
 <br/>
 
-[![Download Latest APK](https://img.shields.io/github/v/release/MasterTeniment/otg-flasher?include_prereleases&label=Download%20APK&color=2563EB)](https://github.com/MasterTeniment/otg-flasher/releases)
+[![Download Latest APK](https://img.shields.io/github/v/release/MasterTeniment/otg-flasher-v4?include_prereleases&label=Download%20APK&color=2563EB)](https://github.com/MasterTeniment/otg-flasher-v4/releases)
 [![Android](https://img.shields.io/badge/Android-5.0%2B%20(API%2021%E2%80%9334)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B.svg)](LICENSE)
 
@@ -48,7 +48,7 @@
 > **Tip:** It is recommended to enable **Developer Options** and **USB Debugging** on the target phone beforehand (mandatory for ADB; recommended for Download Mode). A step-by-step expandable tutorial is built into the app's **Guide** tab.
 
 ### 🚀 How to Use
-1. Download the latest APK from the **[Releases](https://github.com/MasterTeniment/otg-flasher/releases)** page and install it on your **Host** device.
+1. Download the latest APK from the **[Releases](https://github.com/MasterTeniment/otg-flasher-v4/releases)** page and install it on your **Host** device.
 2. Boot your **Target** device into **Download Mode** (press Volume Up at the warning screen until `Downloading...` appears).
 3. Connect both devices following the cable direction above, tap **Scan & Connect**, and approve the USB permission dialog.
 4. Select your local firmware slot(s) (**BL**, **AP**, **CP**, **CSC / HOME_CSC**).
@@ -56,8 +56,8 @@
 6. Do **not** unplug the cable until `PASS!` appears and the target device reboots automatically.
 
 ### 🛠️ Building from Source
-    git clone https://github.com/MasterTeniment/otg-flasher.git
-    cd otg-flasher
+    git clone https://github.com/MasterTeniment/otg-flasher-v4.git
+    cd otg-flasher-v4
     gradle assembleDebug
 
 ### ⚠️ Disclaimer
@@ -96,7 +96,7 @@
 > **توصیه:** ترجیحاً قبل از شروع، گزینه‌های **Developer Options** و **USB Debugging** را در تنظیمات گوشی مقصد فعال کنید (برای ADB ضروری و برای Download Mode توصیه‌شده است). آموزش گام‌به‌گام فعال‌سازی آن در تب **راهنما**ی خود برنامه قرار دارد.
 
 ### 🚀 راهنمای استفاده
-1. آخرین نسخه فایل نصبی (APK) را از بخش **[Releases](https://github.com/MasterTeniment/otg-flasher/releases)** دانلود کرده و روی **گوشی مبدا** نصب کنید.
+1. آخرین نسخه فایل نصبی (APK) را از بخش **[Releases](https://github.com/MasterTeniment/otg-flasher-v4/releases)** دانلود کرده و روی **گوشی مبدا** نصب کنید.
 2. **گوشی مقصد** را خاموش کرده و وارد حالت **Download Mode** شوید (در صفحه هشدار، یک‌بار ولوم بالا را بزنید تا عبارت `Downloading...` نمایش داده شود).
 3. دو گوشی را مطابق جهت بالا با کابل OTG به هم وصل کنید، دکمه **اسکن و اتصال** را بزنید و مجوز USB را تایید نمایید.
 4. فایل‌های رام خود را در اسلات‌های مربوطه (**BL**، **AP**، **CP**، **CSC / HOME_CSC**) انتخاب کنید.

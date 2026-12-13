@@ -22,8 +22,8 @@ data class UpdateCheckResult(
 )
 
 object UpdateChecker {
-    private const val LATEST_RELEASE_API = "https://api.github.com/repos/MasterTeniment/otg-flasher/releases/latest"
-    const val RELEASES_PAGE_URL = "https://github.com/MasterTeniment/otg-flasher/releases"
+    private const val LATEST_RELEASE_API = "https://api.github.com/repos/MasterTeniment/otg-flasher-v4/releases/latest"
+    const val RELEASES_PAGE_URL = "https://github.com/MasterTeniment/otg-flasher-v4/releases"
 
     fun checkLatestRelease(currentVersion: String): UpdateCheckResult {
         val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {

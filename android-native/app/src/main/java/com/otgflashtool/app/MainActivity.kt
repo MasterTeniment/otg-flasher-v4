@@ -196,6 +196,7 @@ import com.otgflashtool.app.tools.TerminalSessionState
 import com.otgflashtool.app.tools.TerminalTransportMode
 import com.otgflashtool.app.tools.UnisocPacEntry
 import com.otgflashtool.app.tools.VitalBackupSummary
+import com.otgflashtool.app.ui.BeginnerZeroToHundredSection
 import com.otgflashtool.app.ui.RootAndToolkitTab
 import com.otgflashtool.app.ui.StockSlotSummary
 import com.otgflashtool.app.usb.DetectedProtocol
@@ -229,9 +230,9 @@ private const val KEY_AUTO_CHECK_UPDATES = "auto_check_updates"
 private const val KEY_ROOT_OPT_IN = "root_opt_in_enabled_v1"
 private const val KEY_NOTIF_PROMPTED = "notif_prompted_v1"
 private const val KEY_LAST_CRASH_TRACE = "last_crash_trace_v1"
-private const val GITHUB_REPO_URL = "https://github.com/MasterTeniment/otg-flasher"
-private const val GITHUB_RELEASES_URL = "https://github.com/MasterTeniment/otg-flasher/releases"
-private const val GITHUB_ISSUES_URL = "https://github.com/MasterTeniment/otg-flasher/issues/new"
+private const val GITHUB_REPO_URL = "https://github.com/MasterTeniment/otg-flasher-v4"
+private const val GITHUB_RELEASES_URL = "https://github.com/MasterTeniment/otg-flasher-v4/releases"
+private const val GITHUB_ISSUES_URL = "https://github.com/MasterTeniment/otg-flasher-v4/issues/new"
 private const val YOUTUBE_URL = "https://youtube.com/@teniment?si=7e8G_RFO-C4ffA--"
 private const val INSTAGRAM_URL = "https://www.instagram.com/tenimenttech?fqnt=MXV6MzltMmZ6eWlyYw=="
 private const val FACEBOOK_URL = "https://www.facebook.com/share/1A6BybCG6b/"
@@ -239,7 +240,7 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.1.0"
+private const val APP_VERSION_LABEL = "v4.2.0"
 
 data class PickedFile(
     val uri: Uri,
@@ -879,9 +880,10 @@ class MainActivity : ComponentActivity() {
         DetectedProtocol.SONY_FLASHMODE -> 6
         DetectedProtocol.LG_LAF -> 7
         DetectedProtocol.UNISOC_DOWNLOAD -> 8
-        DetectedProtocol.MTP_ONLY -> 9
-        DetectedProtocol.USB_MASS_STORAGE -> 10
-        DetectedProtocol.UNKNOWN -> 11
+        DetectedProtocol.UART_SERIAL -> 9
+        DetectedProtocol.MTP_ONLY -> 10
+        DetectedProtocol.USB_MASS_STORAGE -> 11
+        DetectedProtocol.UNKNOWN -> 12
     }
 
     private fun requestPermissionAndConnect(device: UsbDevice) {
@@ -6220,7 +6222,7 @@ class MainActivity : ComponentActivity() {
                             },
                             usbDescriptorReport = usbDescriptorReport,
                             onInspectAttachedUsbDescriptors = {
-                                refreshAttachedDevices(silent = true)
+                                refreshUsbDevices()
                                 val list = NativeUsbCore.listAttachedDevices(usbManager)
                                 if (list.isEmpty()) {
                                     usbDescriptorReport = "هیچ دستگاه یا مبدل USB/OTG متصلی شناسایی نشد."
@@ -9194,6 +9196,9 @@ class MainActivity : ComponentActivity() {
                 .verticalScroll(rememberScrollState()),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
+            // Dedicated 0-to-100 Beginner Academy in one cohesive interactive section
+            BeginnerZeroToHundredSection(isRtl = currentLanguage.isRtl)
+
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
                 shape = RoundedCornerShape(16.dp),

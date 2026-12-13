@@ -541,7 +541,12 @@ object StockRestoreAndPatchEngine {
             // Step 1: Resolve clean boot/init_boot flashing (either from Magisk backup or user image)
             if (useMagiskStockBackup) {
                 onLog("بررسی بکاپ استوک Magisk در /data/adb/magisk/ ...")
-                val blockPath = RootEngine.resolveHostPartitionBlock(context, useShizukuRoot, targetBootPartition, activeSlot)
+                val blockPath = RootEngine.resolveHostPartitionBlock(
+                    partition = targetBootPartition,
+                    activeSlot = activeSlot,
+                    context = context,
+                    useShizukuRoot = useShizukuRoot
+                )
                     ?: throw IllegalStateException("پارتیشن هدف $targetBootPartition روی این گوشی پیدا نشد.")
                 val restoreScript = """
                     set -e
@@ -601,7 +606,12 @@ object StockRestoreAndPatchEngine {
                     throw IllegalStateException("فایل $customStockBootName هدر معتبر بوت اندروید (ANDROID!) ندارد.")
                 }
 
-                val blockPath = RootEngine.resolveHostPartitionBlock(context, useShizukuRoot, targetBootPartition, activeSlot)
+                val blockPath = RootEngine.resolveHostPartitionBlock(
+                    partition = targetBootPartition,
+                    activeSlot = activeSlot,
+                    context = context,
+                    useShizukuRoot = useShizukuRoot
+                )
                     ?: throw IllegalStateException("مسیر بلوک پارتیشن $targetBootPartition روی دستگاه یافت نشد.")
 
                 onLog("در حال رایت ایمیج استوک ${stagedImg.name} روی $blockPath ...")

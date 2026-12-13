@@ -193,15 +193,20 @@ object PeerLinkEngine {
     ): PeerDeviceInfo {
         val profile = CustomRomRecoveryEngine.detectHostProfile(context)
         val primaryIp = getLocalIpv4Addresses().firstOrNull() ?: "127.0.0.1"
+        val primaryAbi = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+            Build.SUPPORTED_ABIS.firstOrNull().orEmpty()
+        } else {
+            ""
+        }.ifBlank { if (profile.is64Bit) "arm64-v8a" else "armeabi-v7a" }
         return PeerDeviceInfo(
             appVersion = appVersion,
             brand = profile.brand,
             model = profile.model,
             codename = profile.codename,
             sdkInt = profile.androidSdk,
-            abiLabel = profile.abiLabel,
+            abiLabel = primaryAbi,
             is64Bit = profile.is64Bit,
-            isAb = profile.isAbPartition,
+            isAb = profile.isAb,
             batteryPct = readBatteryPercent(context),
             hasRoot = hasRoot,
             shizukuReady = shizukuReady,
