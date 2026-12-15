@@ -1,0 +1,201 @@
+{
+  "schemaVersion": 1,
+  "manifestVersion": "4.3.4",
+  "updatedAt": "2026-12-15",
+  "cores": [
+    {
+      "id": "samsung_usb_core",
+      "categoryBadge": "SAMSUNG",
+      "nameEn": "Samsung USB Core (Loke v2/v3 · CDC-ACM · AT Modem)",
+      "nameFa": "هسته درایور سامسونگ (Loke v2/v3 · CDC-ACM · مودم AT)",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Full Loke v2/v3 Download Mode PIDs, Exynos 0x68A9, and composite MTP+ADB/AT Modem fallback definitions.",
+      "changelogFa": "پشتیبانی کامل از شناسه‌های Download Mode نسخه Loke v2/v3، اگزینوس 0x68A9 و سوییچ مودم AT روی پورت‌های ترکیبی.",
+      "vids": ["0x04E8", "0x051B"],
+      "entries": [
+        { "vid": "0x04E8", "pid": "0x685D", "vendorName": "Samsung", "driverLabel": "Samsung Download Mode / Loke CDC-ACM", "protocol": "DOWNLOAD_MODE" },
+        { "vid": "0x04E8", "pid": "0x68C3", "vendorName": "Samsung", "driverLabel": "Samsung Composite Download Mode (0x68C3)", "protocol": "DOWNLOAD_MODE" },
+        { "vid": "0x04E8", "pid": "0x6601", "vendorName": "Samsung", "driverLabel": "Samsung Legacy Download Mode (0x6601)", "protocol": "DOWNLOAD_MODE" },
+        { "vid": "0x04E8", "pid": "0x685E", "vendorName": "Samsung", "driverLabel": "Samsung CDC Modem / Download (0x685E)", "protocol": "DOWNLOAD_MODE" },
+        { "vid": "0x04E8", "pid": "0x68A9", "vendorName": "Samsung", "driverLabel": "Samsung Exynos Download Mode (0x68A9)", "protocol": "DOWNLOAD_MODE" },
+        { "vid": "0x04E8", "pid": "0x6860", "vendorName": "Samsung", "driverLabel": "Samsung Composite USB Modem / MTP+ADB (0x6860)", "protocol": "SAMSUNG_AT_MODEM" },
+        { "vid": "0x04E8", "pid": "0x6861", "vendorName": "Samsung", "driverLabel": "Samsung Composite Diag + ACM (0x6861)", "protocol": "SAMSUNG_AT_MODEM" },
+        { "vid": "0x04E8", "pid": "0x6863", "vendorName": "Samsung", "driverLabel": "Samsung USB Modem + Diag (0x6863)", "protocol": "SAMSUNG_AT_MODEM" },
+        { "vid": "0x04E8", "pid": "0x6864", "vendorName": "Samsung", "driverLabel": "Samsung RNDIS + ADB Composite (0x6864)", "protocol": "ADB" },
+        { "vid": "0x04E8", "pid": "0x6865", "vendorName": "Samsung", "driverLabel": "Samsung MTP + ACM Modem (0x6865)", "protocol": "SAMSUNG_AT_MODEM" },
+        { "vid": "0x04E8", "pid": "0x6866", "vendorName": "Samsung", "driverLabel": "Samsung ADB Interface (0x6866)", "protocol": "ADB" },
+        { "vid": "0x04E8", "pid": "0x6868", "vendorName": "Samsung", "driverLabel": "Samsung Composite ACM + NCM (0x6868)", "protocol": "SAMSUNG_AT_MODEM" },
+        { "vid": "0x04E8", "pid": "0x6877", "vendorName": "Samsung", "driverLabel": "Samsung USB Composite Diagnostics (0x6877)", "protocol": "SAMSUNG_AT_MODEM" }
+      ],
+      "pcPackages": [
+        {
+          "id": "samsung_official_driver_portal",
+          "titleEn": "Samsung Official Android USB Driver (Portal)",
+          "titleFa": "صفحه رسمی درایور USB سامسونگ برای ویندوز",
+          "fileName": "Samsung_USB_Driver_Official",
+          "url": "https://developer.samsung.com/android-usb-driver",
+          "isDirectDownload": false
+        }
+      ]
+    },
+    {
+      "id": "google_adb_fastboot_core",
+      "categoryBadge": "GOOGLE / ADB",
+      "nameEn": "Google / Pixel / AOSP ADB & Fastboot Core",
+      "nameFa": "هسته درایور گوگل، پیکسل و AOSP (ADB / Fastboot / Sideload)",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Includes Pixel / AOSP FastbootD (0xD00D), ADB Sideload (0xD001), TWRP Recovery (0x4EE2) & Google PC driver ZIPs.",
+      "changelogFa": "پشتیبانی از FastbootD (0xD00D)، حالت Sideload (0xD001)، ریکاوری TWRP و بسته‌های رسمی Google USB Driver.",
+      "vids": ["0x18D1"],
+      "entries": [
+        { "vid": "0x18D1", "pid": "0x4EE2", "vendorName": "Google / Pixel / AOSP", "driverLabel": "Google / TWRP ADB & Recovery Driver", "protocol": "ADB" },
+        { "vid": "0x18D1", "pid": "0x4EE0", "vendorName": "Google / Pixel / AOSP", "driverLabel": "Google / Pixel Bootloader Fastboot Driver", "protocol": "FASTBOOT" },
+        { "vid": "0x18D1", "pid": "0x4EE7", "vendorName": "Google / Pixel / AOSP", "driverLabel": "Google / Pixel MTP + ADB Composite", "protocol": "ADB" },
+        { "vid": "0x18D1", "pid": "0xD001", "vendorName": "Google / Pixel / AOSP", "driverLabel": "Google / TWRP ADB Sideload Driver", "protocol": "ADB" },
+        { "vid": "0x18D1", "pid": "0xD00D", "vendorName": "Google / Pixel / AOSP", "driverLabel": "Google Pixel / Universal Fastbootd Bootloader", "protocol": "FASTBOOT" }
+      ],
+      "pcPackages": [
+        {
+          "id": "google_usb_driver_r13",
+          "titleEn": "Google USB Driver r13 (Direct ZIP · Windows)",
+          "titleFa": "دانلود مستقیم Google USB Driver r13 (.zip)",
+          "fileName": "usb_driver_r13-windows.zip",
+          "url": "https://dl.google.com/android/repository/usb_driver_r13-windows.zip",
+          "isDirectDownload": true
+        },
+        {
+          "id": "google_platform_tools_win",
+          "titleEn": "Google Android Platform-Tools (ADB/Fastboot ZIP)",
+          "titleFa": "دانلود مستقیم Platform-Tools رسمی گوگل (ADB + Fastboot)",
+          "fileName": "platform-tools-latest-windows.zip",
+          "url": "https://dl.google.com/android/repository/platform-tools-latest-windows.zip",
+          "isDirectDownload": true
+        }
+      ]
+    },
+    {
+      "id": "xiaomi_mi_core",
+      "categoryBadge": "XIAOMI",
+      "nameEn": "Xiaomi / Redmi / POCO USB, Fastboot & MiFlash Core",
+      "nameFa": "هسته درایور شیائومی، ردمی و پوکو (ADB / Fastboot / HyperOS)",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Covers Xiaomi/Redmi/POCO Fastboot, Composite ADB, Diag 0x9039/0x904E, and HyperOS/MIUI bootloader interfaces.",
+      "changelogFa": "پوشش کامل شناسه‌های Fastboot، ADB ترکیبی و پورت‌های Diag گوشی‌های Xiaomi، Redmi و POCO.",
+      "vids": ["0x2717"],
+      "entries": [
+        { "vid": "0x2717", "pid": "0xFF48", "vendorName": "Xiaomi / Redmi / POCO", "driverLabel": "Xiaomi / Redmi / POCO MTP + ADB Driver", "protocol": "ADB" },
+        { "vid": "0x2717", "pid": "0xFF08", "vendorName": "Xiaomi / Redmi / POCO", "driverLabel": "Xiaomi / Redmi / POCO ADB Interface", "protocol": "ADB" },
+        { "vid": "0x2717", "pid": "0x0368", "vendorName": "Xiaomi / Redmi / POCO", "driverLabel": "Xiaomi / Redmi / POCO Fastboot Driver", "protocol": "FASTBOOT" },
+        { "vid": "0x2717", "pid": "0xFF40", "vendorName": "Xiaomi / Redmi / POCO", "driverLabel": "Xiaomi USB Composite MTP/ADB", "protocol": "ADB" },
+        { "vid": "0x2717", "pid": "0x9039", "vendorName": "Xiaomi / Redmi / POCO", "driverLabel": "Xiaomi / Qualcomm Diag + ADB Mode", "protocol": "ADB" }
+      ],
+      "pcPackages": [
+        {
+          "id": "android_oem_usb_index",
+          "titleEn": "Official Google / Xiaomi OEM USB Guide",
+          "titleFa": "مرجع رسمی درایورهای OEM اندروید و شیائومی",
+          "fileName": "OEM_USB_Drivers_Guide",
+          "url": "https://developer.android.com/studio/run/oem-usb",
+          "isDirectDownload": false
+        }
+      ]
+    },
+    {
+      "id": "qualcomm_edl_core",
+      "categoryBadge": "QUALCOMM",
+      "nameEn": "Qualcomm HS-USB QDLoader 9008 / Sahara EDL Core",
+      "nameFa": "هسته درایور کوالکام QDLoader 9008 / Sahara Firehose",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Supports 0x05C6:0x9008 EDL Firehose, 0x900E RAMDump, and 0x9091 Diag/ADB ports.",
+      "changelogFa": "پشتیبانی از پورت‌های 0x9008 EDL، حالت RAMDump 0x900E و مودم/دیاگ 0x9091 کوالکام.",
+      "vids": ["0x05C6"],
+      "entries": [
+        { "vid": "0x05C6", "pid": "0x9008", "vendorName": "Qualcomm", "driverLabel": "Qualcomm HS-USB QDLoader 9008 (EDL / Sahara)", "protocol": "EDL_9008" },
+        { "vid": "0x05C6", "pid": "0x900E", "vendorName": "Qualcomm", "driverLabel": "Qualcomm HS-USB Diagnostics 900E (RAMDump)", "protocol": "EDL_9008" },
+        { "vid": "0x05C6", "pid": "0x9091", "vendorName": "Qualcomm", "driverLabel": "Qualcomm HS-USB Diag + NMEA + ADB (9091)", "protocol": "ADB" },
+        { "vid": "0x05C6", "pid": "0x9025", "vendorName": "Qualcomm", "driverLabel": "Qualcomm Composite Android ADB (9025)", "protocol": "ADB" }
+      ],
+      "pcPackages": []
+    },
+    {
+      "id": "mediatek_brom_core",
+      "categoryBadge": "MEDIATEK",
+      "nameEn": "MediaTek (MTK) BROM / Preloader VCOM Core",
+      "nameFa": "هسته درایور مدیاتک (MTK BROM / Preloader VCOM / DA)",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Supports MTK BootROM 0x0003, Preloader VCOM 0x2000, DA Port 0x2001, and MTK Fastboot 0x20FF.",
+      "changelogFa": "پشتیبانی از پورت BootROM 0x0003، پریلودر VCOM 0x2000 و پورت DA 0x2001/0x20FF مدیاتک.",
+      "vids": ["0x0E8D"],
+      "entries": [
+        { "vid": "0x0E8D", "pid": "0x0003", "vendorName": "MediaTek (MTK)", "driverLabel": "MediaTek USB Port (BROM BootROM · 0x0003)", "protocol": "MTK_BROM" },
+        { "vid": "0x0E8D", "pid": "0x2000", "vendorName": "MediaTek (MTK)", "driverLabel": "MediaTek Preloader USB VCOM (0x2000)", "protocol": "MTK_BROM" },
+        { "vid": "0x0E8D", "pid": "0x2001", "vendorName": "MediaTek (MTK)", "driverLabel": "MediaTek DA USB VCOM Port (0x2001)", "protocol": "MTK_BROM" },
+        { "vid": "0x0E8D", "pid": "0x20FF", "vendorName": "MediaTek (MTK)", "driverLabel": "MediaTek Fastboot / DA Mode (0x20FF)", "protocol": "MTK_BROM" }
+      ],
+      "pcPackages": []
+    },
+    {
+      "id": "huawei_honor_core",
+      "categoryBadge": "HUAWEI",
+      "nameEn": "Huawei / Honor HDB, Fastboot & Kirin USB COM 1.0 Core",
+      "nameFa": "هسته درایور هواوی و آنر (HDB · Fastboot · Kirin COM 1.0)",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Includes Huawei/Honor Kirin Testpoint USB COM 1.0 (0x3609), HiSuite Upgrade ports, and EMUI Fastboot.",
+      "changelogFa": "پشتیبانی از تست‌پوینت Kirin USB COM 1.0 (0x3609)، پورت‌های HiSuite و فست‌بوت هواوی/آنر.",
+      "vids": ["0x12D1"],
+      "entries": [
+        { "vid": "0x12D1", "pid": "0x3609", "vendorName": "Huawei / Honor", "driverLabel": "Huawei / Honor Kirin USB COM 1.0 (Testpoint / Unbrick)", "protocol": "UNKNOWN" },
+        { "vid": "0x12D1", "pid": "0x107E", "vendorName": "Huawei / Honor", "driverLabel": "Huawei / Honor HiSuite HDB/ADB Service (0x107E)", "protocol": "ADB" },
+        { "vid": "0x12D1", "pid": "0x107F", "vendorName": "Huawei / Honor", "driverLabel": "Huawei / Honor HiSuite Composite (0x107F)", "protocol": "ADB" },
+        { "vid": "0x12D1", "pid": "0x1051", "vendorName": "Huawei / Honor", "driverLabel": "Huawei / Honor Upgrade Mode (0x1051)", "protocol": "ADB" }
+      ],
+      "pcPackages": []
+    },
+    {
+      "id": "universal_oem_core",
+      "categoryBadge": "ALL OEM",
+      "nameEn": "Universal OEM Flashmode & Fastboot Core (Motorola, Sony, LG, OnePlus, OPPO, Vivo, Nothing, Unisoc)",
+      "nameFa": "هسته درایور جهانی برندها (موتورولا، سونی، ال‌جی، وان‌پلاس، اوپو، ویوو، ناتینگ، یونی‌سوک)",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Covers Sony S1 Flashmode, LG LAF, Motorola AP Fastboot, OnePlus/OPPO/Vivo/Nothing/ASUS/Nokia/HTC/ZTE/Unisoc/Transsion.",
+      "changelogFa": "پوشش برندهای Motorola، Sony S1، LG LAF، OnePlus، OPPO/Realme، Vivo، Nothing، ASUS، Nokia، ZTE، Transsion و Unisoc.",
+      "vids": ["0x22B8", "0x0FCE", "0x1004", "0x2A70", "0x22D9", "0x2D95", "0x2B0E", "0x2E17", "0x0B05", "0x0489", "0x2E04", "0x0BB4", "0x19D2", "0x3377", "0x1782"],
+      "entries": [
+        { "vid": "0x0FCE", "pid": "0xADDE", "vendorName": "Sony Xperia", "driverLabel": "Sony Xperia S1 Flashmode (Green LED · 0xADDE)", "protocol": "SONY_FLASHMODE" },
+        { "vid": "0x0FCE", "pid": "0xB00B", "vendorName": "Sony Xperia", "driverLabel": "Sony Xperia GordonGate S1 Flashmode (0xB00B)", "protocol": "SONY_FLASHMODE" },
+        { "vid": "0x0FCE", "pid": "0x0DDE", "vendorName": "Sony Xperia", "driverLabel": "Sony Xperia Legacy Flashmode (0x0DDE)", "protocol": "SONY_FLASHMODE" },
+        { "vid": "0x0FCE", "pid": "0x51DA", "vendorName": "Sony Xperia", "driverLabel": "Sony Xperia Service Interface (0x51DA)", "protocol": "SONY_FLASHMODE" },
+        { "vid": "0x1004", "pid": "0x633A", "vendorName": "LG Electronics", "driverLabel": "LG Download Mode / LAF Protocol (0x633A)", "protocol": "LG_LAF" },
+        { "vid": "0x1004", "pid": "0x631F", "vendorName": "LG Electronics", "driverLabel": "LG Composite LAF / Modem (0x631F)", "protocol": "LG_LAF" },
+        { "vid": "0x1782", "pid": "0x4D00", "vendorName": "Unisoc / Spreadtrum", "driverLabel": "Unisoc / Spreadtrum U2S Download Mode (0x4D00)", "protocol": "UNISOC_DOWNLOAD" },
+        { "vid": "0x1782", "pid": "0x3D00", "vendorName": "Unisoc / Spreadtrum", "driverLabel": "Unisoc BootROM Download Port (0x3D00)", "protocol": "UNISOC_DOWNLOAD" }
+      ],
+      "pcPackages": []
+    },
+    {
+      "id": "uart_serial_core",
+      "categoryBadge": "UART",
+      "nameEn": "USB-Serial UART Hardware Console Core (FTDI · CP210x · CH340 · PL2303)",
+      "nameFa": "هسته مبدل‌های سریال سخت‌افزاری UART (FTDI · CP210x · CH340 · PL2303)",
+      "version": "4.3.4",
+      "updatedAt": "2026-12-15",
+      "changelogEn": "Supports FTDI FT232, Silicon Labs CP210x, WCH CH340/CH341, and Prolific PL2303 USB-UART repair cables.",
+      "changelogFa": "پشتیبانی از آی‌سی‌های مبدل سریال تعمیراتی FTDI، Silicon Labs CP210x، CH340 و Prolific PL2303.",
+      "vids": ["0x0403", "0x10C4", "0x1A86", "0x067B"],
+      "entries": [
+        { "vid": "0x0403", "pid": "0x6001", "vendorName": "FTDI USB-Serial UART", "driverLabel": "FTDI FT232R USB-Serial UART Bridge", "protocol": "UART_SERIAL" },
+        { "vid": "0x10C4", "pid": "0xEA60", "vendorName": "Silicon Labs CP210x UART", "driverLabel": "Silicon Labs CP210x USB-to-UART Bridge", "protocol": "UART_SERIAL" },
+        { "vid": "0x1A86", "pid": "0x7523", "vendorName": "WCH CH340/CH341 USB-Serial", "driverLabel": "WCH CH340/CH341 USB-Serial Adapter", "protocol": "UART_SERIAL" },
+        { "vid": "0x067B", "pid": "0x2303", "vendorName": "Prolific PL2303 USB-Serial", "driverLabel": "Prolific PL2303 USB-Serial Bridge", "protocol": "UART_SERIAL" }
+      ],
+      "pcPackages": []
+    }
+  ]
+}

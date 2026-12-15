@@ -62,6 +62,7 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Memory
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -115,6 +116,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.positionInParent
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -209,6 +212,7 @@ import com.otgflashtool.app.ui.AntiImeiVitalBackupCard
 import com.otgflashtool.app.ui.BeginnerZeroToHundredSection
 import com.otgflashtool.app.ui.BootloopAnalyzerCard
 import com.otgflashtool.app.ui.ChipsetUnbrickCard
+import com.otgflashtool.app.ui.DriverCoreUpdaterCard
 import com.otgflashtool.app.ui.FirmwareParsersAndChecksumsCard
 import com.otgflashtool.app.ui.HuaweiServiceCard
 import com.otgflashtool.app.ui.KeepAliveInlineSwitch
@@ -227,6 +231,10 @@ import com.otgflashtool.app.ui.SubSectionButton
 import com.otgflashtool.app.ui.TerminalEmulatorSection
 import com.otgflashtool.app.ui.repairBoxesDirectoryItems
 import com.otgflashtool.app.usb.DetectedProtocol
+import com.otgflashtool.app.usb.DriverCorePcPackage
+import com.otgflashtool.app.usb.DriverCoreSnapshot
+import com.otgflashtool.app.usb.DriverCoreState
+import com.otgflashtool.app.usb.DriverCoreUpdaterEngine
 import com.otgflashtool.app.usb.NativeUsbCore
 import com.otgflashtool.app.usb.UsbBinding
 import com.otgflashtool.app.util.BugReportBuilder
@@ -271,7 +279,7 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.3.3"
+private const val APP_VERSION_LABEL = "v4.3.4"
 
 private data class LogLineItem(
     val id: Long,
@@ -365,6 +373,15 @@ class MainActivity : ComponentActivity() {
     private var shizukuStatusState by mutableStateOf(ShizukuStatusInfo())
     private var shizukuShellOutput by mutableStateOf("")
     private var peerLinkServerRef: PeerLinkEngine.PeerLinkServer? = null
+    private var driverCoreSnapshot by mutableStateOf<DriverCoreSnapshot?>(null)
+    private var isCheckingDriverCores by mutableStateOf(false)
+    private var updatingDriverCoreId by mutableStateOf<String?>(null)
+    private var downloadingDriverPkgId by mutableStateOf<String?>(null)
+    private var driverDownloadProgress by mutableFloatStateOf(0f)
+    private var driverCoreStatusNote by mutableStateOf<String?>(null)
+    private var driverCoreStatusError by mutableStateOf(false)
+    private var driverCoreCheckSource by mutableStateOf<String?>(null)
+    private var focusDriverCoresRequest by mutableIntStateOf(0)
 
     private val timeFormatLock = Any()
     private val timeFormat = SimpleDateFormat("HH:mm:ss", Locale.US)
@@ -570,6 +587,11 @@ class MainActivity : ComponentActivity() {
         }
         addLog("OTG FlashTool $APP_VERSION_LABEL ready (USB Host API · SAF · ForegroundService · Loke v2/v3 · ADB/Fastboot).")
         bgIoExecutor.execute {
+            val loadedCores = DriverCoreUpdaterEngine.loadInstalledSnapshotAndApply(applicationContext)
+            mainHandler.post {
+                if (!isDestroyed) driverCoreSnapshot = loadedCores
+            }
+            addLog("USB Driver Cores loaded: ${loadedCores.cores.size} cores · ${loadedCores.activeRuleCount} VID:PID rules (v${loadedCores.installedManifestVersion}).")
             val specs = DeviceSpecsCollector.collectHostSpecs(applicationContext, hasUsbHostFeature)
             specs.forEach { specLine -> addLog("Spec | $specLine") }
         }
@@ -788,6 +810,210 @@ class MainActivity : ComponentActivity() {
                 runOnUiThread { isCheckingUpdate = false }
             }
         }.start()
+    }
+
+    private fun runDriverCoreUpdateCheck(quiet: Boolean = false) {
+        if (isCheckingDriverCores) return
+        isCheckingDriverCores = true
+        if (!quiet) {
+            driverCoreStatusNote = if (currentLanguage.isRtl) {
+                "در حال بررسی آنلاین هسته‌های درایور از گیت‌هاب..."
+            } else {
+                "Checking online USB driver core manifest..."
+            }
+            driverCoreStatusError = false
+        }
+        bgIoExecutor.execute {
+            try {
+                val baseSnap = driverCoreSnapshot
+                    ?: DriverCoreUpdaterEngine.loadInstalledSnapshotAndApply(applicationContext)
+                val res = DriverCoreUpdaterEngine.checkForDriverCoreUpdates(applicationContext, baseSnap)
+                val isRtlNow = currentLanguage.isRtl
+                mainHandler.post {
+                    if (isDestroyed) return@post
+                    driverCoreSnapshot = res.snapshot
+                    driverCoreCheckSource = res.sourceLabel
+                    driverCoreStatusError = false
+                    if (!quiet || res.outdatedCount > 0) {
+                        driverCoreStatusNote = if (res.outdatedCount > 0) {
+                            if (isRtlNow) {
+                                "${res.outdatedCount} هسته درایور آماده آپدیت است (نسخه مانیفست v${res.remoteManifestVersion})."
+                            } else {
+                                "${res.outdatedCount} driver core update(s) available (manifest v${res.remoteManifestVersion})."
+                            }
+                        } else {
+                            if (isRtlNow) {
+                                "همه ${res.snapshot.cores.size} هسته درایور کاملاً به‌روز هستند (v${res.remoteManifestVersion}) ✅"
+                            } else {
+                                "All ${res.snapshot.cores.size} USB driver cores are up to date (v${res.remoteManifestVersion}) ✅"
+                            }
+                        }
+                    }
+                    if (!quiet || res.outdatedCount > 0) {
+                        addLog("Driver core update check (${res.sourceLabel}): manifest=v${res.remoteManifestVersion}, outdated=${res.outdatedCount}")
+                    }
+                }
+            } catch (t: Throwable) {
+                val msg = t.message ?: t::class.java.simpleName
+                mainHandler.post {
+                    if (isDestroyed) return@post
+                    if (!quiet) {
+                        driverCoreStatusError = true
+                        driverCoreStatusNote = if (currentLanguage.isRtl) {
+                            "خطا در بررسی آپدیت هسته درایور: $msg"
+                        } else {
+                            "Driver core check failed: $msg"
+                        }
+                        addLog("Driver core update check failed: $msg")
+                    }
+                }
+            } finally {
+                mainHandler.post {
+                    if (!isDestroyed) isCheckingDriverCores = false
+                }
+            }
+        }
+    }
+
+    private fun updateDriverCoresByIds(targetIds: Set<String>, labelForLog: String) {
+        if (targetIds.isEmpty() || updatingDriverCoreId != null) return
+        updatingDriverCoreId = targetIds.first()
+        driverCoreStatusError = false
+        driverCoreStatusNote = if (currentLanguage.isRtl) {
+            "در حال دانلود و اعمال هسته ($labelForLog)..."
+        } else {
+            "Downloading & applying core ($labelForLog)..."
+        }
+        bgIoExecutor.execute {
+            try {
+                val applied = DriverCoreUpdaterEngine.downloadAndApplyCoreUpdate(applicationContext, targetIds)
+                val prevRemoteMap = driverCoreSnapshot?.cores?.associateBy { it.id }.orEmpty()
+                val reconciledCores = applied.cores.map { c ->
+                    val prev = prevRemoteMap[c.id]
+                    c.copy(
+                        remoteVersion = prev?.remoteVersion ?: c.installedVersion,
+                        hasUpdate = false
+                    )
+                }
+                val finalSnap = applied.copy(cores = reconciledCores)
+                mainHandler.post {
+                    if (isDestroyed) return@post
+                    driverCoreSnapshot = finalSnap
+                    driverCoreStatusError = false
+                    driverCoreStatusNote = if (currentLanguage.isRtl) {
+                        "هسته درایور ($labelForLog) با موفقیت آپدیت و فعال شد ✅ (${finalSnap.activeRuleCount} شناسه VID:PID فعال)"
+                    } else {
+                        "Driver core ($labelForLog) updated & applied live ✅ (${finalSnap.activeRuleCount} active VID:PID rules)"
+                    }
+                    addLog("Driver core updated live: $labelForLog · active rules=${finalSnap.activeRuleCount}")
+                    refreshUsbDevices()
+                }
+            } catch (t: Throwable) {
+                val msg = t.message ?: t::class.java.simpleName
+                mainHandler.post {
+                    if (isDestroyed) return@post
+                    driverCoreStatusError = true
+                    driverCoreStatusNote = if (currentLanguage.isRtl) {
+                        "خطا در آپدیت هسته درایور: $msg"
+                    } else {
+                        "Failed to update driver core: $msg"
+                    }
+                    addLog("Driver core update error: $msg")
+                }
+            } finally {
+                mainHandler.post {
+                    if (!isDestroyed) updatingDriverCoreId = null
+                }
+            }
+        }
+    }
+
+    private fun resetDriverCoresToBuiltIn() {
+        if (updatingDriverCoreId != null) return
+        updatingDriverCoreId = "_reset_"
+        bgIoExecutor.execute {
+            try {
+                val restored = DriverCoreUpdaterEngine.resetToBuiltInCores(applicationContext)
+                mainHandler.post {
+                    if (isDestroyed) return@post
+                    driverCoreSnapshot = restored
+                    driverCoreStatusError = false
+                    driverCoreStatusNote = if (currentLanguage.isRtl) {
+                        "هسته‌های درایور به نسخه پیش‌فرض برنامه بازنشانی شدند ✅"
+                    } else {
+                        "USB driver cores reset to built-in defaults ✅"
+                    }
+                    addLog("USB driver cores reset to built-in defaults.")
+                    refreshUsbDevices()
+                }
+            } finally {
+                mainHandler.post {
+                    if (!isDestroyed) updatingDriverCoreId = null
+                }
+            }
+        }
+    }
+
+    private fun downloadOfficialPcDriverPkg(pkg: DriverCorePcPackage) {
+        if (downloadingDriverPkgId != null) return
+        resetOperationCancellation()
+        downloadingDriverPkgId = pkg.id
+        driverDownloadProgress = 0f
+        driverCoreStatusError = false
+        driverCoreStatusNote = if (currentLanguage.isRtl) {
+            "در حال دانلود ${pkg.fileName}..."
+        } else {
+            "Downloading ${pkg.fileName}..."
+        }
+        bgIoExecutor.execute {
+            try {
+                val saved = DriverCoreUpdaterEngine.downloadPcDriverPackage(
+                    context = applicationContext,
+                    pkg = pkg,
+                    onLog = { addLog(it) },
+                    onProgress = { got, total ->
+                        if (total > 0L) {
+                            val frac = (got.toFloat() / total.toFloat()).coerceIn(0f, 1f)
+                            mainHandler.post {
+                                if (!isDestroyed) driverDownloadProgress = frac
+                            }
+                        }
+                    },
+                    isCancelled = { operationCancelled }
+                )
+                mainHandler.post {
+                    if (isDestroyed) return@post
+                    driverDownloadProgress = 1f
+                    driverCoreStatusError = false
+                    driverCoreStatusNote = if (currentLanguage.isRtl) {
+                        "بسته درایور در مسیر ${saved.savedPathLabel} ذخیره شد ✅"
+                    } else {
+                        "Driver package saved to ${saved.savedPathLabel} ✅"
+                    }
+                    statusMessage = driverCoreStatusNote.orEmpty()
+                    isStatusError = false
+                }
+            } catch (t: Throwable) {
+                val msg = t.message ?: t::class.java.simpleName
+                mainHandler.post {
+                    if (isDestroyed) return@post
+                    driverCoreStatusError = true
+                    driverCoreStatusNote = if (currentLanguage.isRtl) {
+                        "خطا در دانلود بسته درایور: $msg"
+                    } else {
+                        "Driver package download failed: $msg"
+                    }
+                    addLog("Driver PC package download error: $msg")
+                }
+            } finally {
+                mainHandler.post {
+                    if (!isDestroyed) {
+                        downloadingDriverPkgId = null
+                        driverDownloadProgress = 0f
+                    }
+                }
+            }
+        }
     }
 
     private fun collectTargetSpecs(): List<String> {
@@ -1801,8 +2027,13 @@ class MainActivity : ComponentActivity() {
         }
 
         LaunchedEffect(autoCheckUpdates) {
-            if (autoCheckUpdates && updateCheckResult == null && !isCheckingUpdate) {
-                runUpdateCheck(quiet = true)
+            if (autoCheckUpdates) {
+                if (updateCheckResult == null && !isCheckingUpdate) {
+                    runUpdateCheck(quiet = true)
+                }
+                if (!isCheckingDriverCores && driverCoreCheckSource == null) {
+                    runDriverCoreUpdateCheck(quiet = true)
+                }
             }
         }
 
@@ -6919,6 +7150,23 @@ class MainActivity : ComponentActivity() {
                         updateCheckResult = updateCheckResult,
                         updateCheckError = updateCheckError,
                         onCheckUpdatesNow = { runUpdateCheck(quiet = false) },
+                        driverSnapshot = driverCoreSnapshot ?: DriverCoreUpdaterEngine.builtInInitialSnapshot(),
+                        isCheckingDriverCores = isCheckingDriverCores,
+                        updatingDriverCoreId = updatingDriverCoreId,
+                        downloadingDriverPkgId = downloadingDriverPkgId,
+                        driverDownloadProgress = driverDownloadProgress,
+                        driverCoreStatusNote = driverCoreStatusNote,
+                        driverCoreStatusError = driverCoreStatusError,
+                        driverCoreCheckSource = driverCoreCheckSource,
+                        focusDriverCoresRequest = focusDriverCoresRequest,
+                        onCheckDriverCoreUpdates = { runDriverCoreUpdateCheck(quiet = false) },
+                        onUpdateDriverCore = { core -> updateDriverCoresByIds(setOf(core.id), core.categoryBadge) },
+                        onUpdateAllOutdatedDriverCores = {
+                            val outdatedIds = driverCoreSnapshot?.cores?.filter { it.hasUpdate }?.map { it.id }?.toSet().orEmpty()
+                            updateDriverCoresByIds(outdatedIds, "${outdatedIds.size} cores")
+                        },
+                        onResetDriverCores = { resetDriverCoresToBuiltIn() },
+                        onDownloadDriverPcPackage = { pkg -> downloadOfficialPcDriverPkg(pkg) },
                         onOpenBugReport = { showBugReportDialog = true },
                         onShowDisclaimer = { showDisclaimerDialog = true },
                         onOpenRepo = { openExternalUrl(GITHUB_REPO_URL) },
@@ -7476,6 +7724,66 @@ class MainActivity : ComponentActivity() {
                             )
                         }
                     }
+                }
+
+                // Quick shortcut to USB Driver Core Updater & Downloader
+                val coreSnap = driverCoreSnapshot
+                val outdatedCoresCount = coreSnap?.cores?.count { it.hasUpdate } ?: 0
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(
+                            if (outdatedCoresCount > 0) Color(0xFF064E3B).copy(alpha = 0.45f) else Color(0xFF0B1220),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .border(
+                            1.dp,
+                            if (outdatedCoresCount > 0) Color(0xFF10B981).copy(alpha = 0.65f) else Color(0xFF1E293B),
+                            RoundedCornerShape(10.dp)
+                        )
+                        .clickable {
+                            focusDriverCoresRequest += 1
+                            selectedTab = 5
+                        }
+                        .padding(horizontal = 10.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        modifier = Modifier.weight(1f)
+                    ) {
+                        Icon(
+                            Icons.Default.Memory,
+                            contentDescription = null,
+                            tint = if (outdatedCoresCount > 0) Color(0xFF34D399) else Color(0xFF60A5FA),
+                            modifier = Modifier.size(16.dp)
+                        )
+                        Text(
+                            text = when {
+                                outdatedCoresCount > 0 && currentLanguage.isRtl ->
+                                    "آپدیت جدید برای $outdatedCoresCount هسته درایور USB موجود است!"
+                                outdatedCoresCount > 0 ->
+                                    "$outdatedCoresCount USB driver core update(s) ready!"
+                                currentLanguage.isRtl ->
+                                    "هسته‌های درایور USB (${coreSnap?.cores?.size ?: 8} هسته · آپدیت و دانلود)"
+                                else ->
+                                    "USB Driver Cores (${coreSnap?.cores?.size ?: 8} cores · Updater)"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Medium,
+                            color = if (outdatedCoresCount > 0) Color(0xFF34D399) else Color(0xFFCBD5E1),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Icon(
+                        Icons.Default.SystemUpdate,
+                        contentDescription = null,
+                        tint = if (outdatedCoresCount > 0) Color(0xFF34D399) else Color(0xFF94A3B8),
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
@@ -10460,16 +10768,39 @@ class MainActivity : ComponentActivity() {
         updateCheckResult: UpdateCheckResult?,
         updateCheckError: String?,
         onCheckUpdatesNow: () -> Unit,
+        driverSnapshot: DriverCoreSnapshot,
+        isCheckingDriverCores: Boolean,
+        updatingDriverCoreId: String?,
+        downloadingDriverPkgId: String?,
+        driverDownloadProgress: Float,
+        driverCoreStatusNote: String?,
+        driverCoreStatusError: Boolean,
+        driverCoreCheckSource: String?,
+        focusDriverCoresRequest: Int,
+        onCheckDriverCoreUpdates: () -> Unit,
+        onUpdateDriverCore: (DriverCoreState) -> Unit,
+        onUpdateAllOutdatedDriverCores: () -> Unit,
+        onResetDriverCores: () -> Unit,
+        onDownloadDriverPcPackage: (DriverCorePcPackage) -> Unit,
         onOpenBugReport: () -> Unit,
         onShowDisclaimer: () -> Unit,
         onOpenRepo: () -> Unit,
         onOpenReleases: () -> Unit
     ) {
         val rt = remember(selectedLanguage) { rtStringsFor(selectedLanguage) }
+        val settingsScrollState = rememberScrollState()
+        var driverCardOffsetY by remember { mutableIntStateOf(0) }
+        var lastHandledFocusReq by remember { mutableIntStateOf(0) }
+        LaunchedEffect(focusDriverCoresRequest, driverCardOffsetY) {
+            if (focusDriverCoresRequest > lastHandledFocusReq && driverCardOffsetY > 0) {
+                lastHandledFocusReq = focusDriverCoresRequest
+                settingsScrollState.animateScrollTo(driverCardOffsetY)
+            }
+        }
         Column(
             modifier = Modifier
                 .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+                .verticalScroll(settingsScrollState),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             // Language Settings Card (14 World Languages Grid)
@@ -10828,6 +11159,34 @@ class MainActivity : ComponentActivity() {
                         lineHeight = 16.sp
                     )
                 }
+            }
+
+            // USB Driver Core Updater & Downloader Card
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .onGloballyPositioned { coords ->
+                        driverCardOffsetY = coords.positionInParent().y.toInt()
+                    }
+            ) {
+                DriverCoreUpdaterCard(
+                    isFa = selectedLanguage.isRtl,
+                    snapshot = driverSnapshot,
+                    isBusy = isBusy,
+                    isChecking = isCheckingDriverCores,
+                    updatingCoreId = updatingDriverCoreId,
+                    downloadingPkgId = downloadingDriverPkgId,
+                    downloadProgressFraction = driverDownloadProgress,
+                    statusNote = driverCoreStatusNote,
+                    statusIsError = driverCoreStatusError,
+                    lastCheckSource = driverCoreCheckSource,
+                    onCheckCoreUpdates = onCheckDriverCoreUpdates,
+                    onUpdateCore = onUpdateDriverCore,
+                    onUpdateAllOutdated = onUpdateAllOutdatedDriverCores,
+                    onResetBuiltInCores = onResetDriverCores,
+                    onDownloadPcPackage = onDownloadDriverPcPackage,
+                    onOpenExternalUrl = { url -> openExternalUrl(url) }
+                )
             }
 
             // About Card

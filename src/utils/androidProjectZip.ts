@@ -6,6 +6,7 @@ import settingsGradleKts from '@/android-native/settings.gradle.kts?raw';
 import rootBuildGradleKts from '@/android-native/build.gradle.kts?raw';
 import gradleProperties from '@/android-native/gradle.properties?raw';
 import gradleWrapperProperties from '@/android-native/gradle/wrapper/gradle-wrapper.properties?raw';
+import driverCoresJson from '@/android-native/driver-cores.json?raw';
 import appBuildGradleKts from '@/android-native/app/build.gradle.kts?raw';
 import proguardRules from '@/android-native/app/proguard-rules.pro?raw';
 import androidManifestXml from '@/android-native/app/src/main/AndroidManifest.xml?raw';
@@ -24,6 +25,7 @@ import appStringsWorldAKt from '@/android-native/app/src/main/java/com/otgflasht
 import appStringsWorldBKt from '@/android-native/app/src/main/java/com/otgflashtool/app/i18n/AppStringsWorldB.kt?raw';
 import rootToolkitStringsKt from '@/android-native/app/src/main/java/com/otgflashtool/app/i18n/RootToolkitStrings.kt?raw';
 import flashForegroundServiceKt from '@/android-native/app/src/main/java/com/otgflashtool/app/service/FlashForegroundService.kt?raw';
+import driverCoreUpdaterEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/usb/DriverCoreUpdaterEngine.kt?raw';
 import nativeUsbCoreKt from '@/android-native/app/src/main/java/com/otgflashtool/app/usb/NativeUsbCore.kt?raw';
 import downloadModeProtocolKt from '@/android-native/app/src/main/java/com/otgflashtool/app/protocol/DownloadModeProtocol.kt?raw';
 import samsungAtModemProtocolKt from '@/android-native/app/src/main/java/com/otgflashtool/app/protocol/SamsungAtModemProtocol.kt?raw';
@@ -54,6 +56,7 @@ import proToolkitUiKt from '@/android-native/app/src/main/java/com/otgflashtool/
 import peerLinkUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/PeerLinkUi.kt?raw';
 import otgMonitorAndParsersUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/OtgMonitorAndParsersUi.kt?raw';
 import stockRestoreAndPatchUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/StockRestoreAndPatchUi.kt?raw';
+import driverCoreUpdaterUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/DriverCoreUpdaterUi.kt?raw';
 import beginnerGuideSectionKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/BeginnerGuideSection.kt?raw';
 import appHelpersKt from '@/android-native/app/src/main/java/com/otgflashtool/app/util/AppHelpers.kt?raw';
 import fastlaneEnTitle from '@/android-native/fastlane/metadata/android/en-US/title.txt?raw';
@@ -102,6 +105,7 @@ import fastlaneEnChangelog49 from '@/android-native/fastlane/metadata/android/en
 import fastlaneEnChangelog50 from '@/android-native/fastlane/metadata/android/en-US/changelogs/50.txt?raw';
 import fastlaneEnChangelog51 from '@/android-native/fastlane/metadata/android/en-US/changelogs/51.txt?raw';
 import fastlaneEnChangelog52 from '@/android-native/fastlane/metadata/android/en-US/changelogs/52.txt?raw';
+import fastlaneEnChangelog53 from '@/android-native/fastlane/metadata/android/en-US/changelogs/53.txt?raw';
 import fastlaneFaTitle from '@/android-native/fastlane/metadata/android/fa-IR/title.txt?raw';
 import fastlaneFaShort from '@/android-native/fastlane/metadata/android/fa-IR/short_description.txt?raw';
 import fastlaneFaFull from '@/android-native/fastlane/metadata/android/fa-IR/full_description.txt?raw';
@@ -148,6 +152,7 @@ import fastlaneFaChangelog49 from '@/android-native/fastlane/metadata/android/fa
 import fastlaneFaChangelog50 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/50.txt?raw';
 import fastlaneFaChangelog51 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/51.txt?raw';
 import fastlaneFaChangelog52 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/52.txt?raw';
+import fastlaneFaChangelog53 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/53.txt?raw';
 
 const LICENSE_MIT_TEXT = `MIT License
 
@@ -211,6 +216,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'build.gradle.kts', content: rootBuildGradleKts },
   { path: 'gradle.properties', content: gradleProperties },
   { path: 'gradle/wrapper/gradle-wrapper.properties', content: gradleWrapperProperties },
+  { path: 'driver-cores.json', content: driverCoresJson },
   { path: 'app/build.gradle.kts', content: appBuildGradleKts },
   { path: 'app/proguard-rules.pro', content: proguardRules },
   { path: 'app/src/main/AndroidManifest.xml', content: androidManifestXml },
@@ -229,6 +235,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/java/com/otgflashtool/app/i18n/AppStringsWorldB.kt', content: appStringsWorldBKt },
   { path: 'app/src/main/java/com/otgflashtool/app/i18n/RootToolkitStrings.kt', content: rootToolkitStringsKt },
   { path: 'app/src/main/java/com/otgflashtool/app/service/FlashForegroundService.kt', content: flashForegroundServiceKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/usb/DriverCoreUpdaterEngine.kt', content: driverCoreUpdaterEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/usb/NativeUsbCore.kt', content: nativeUsbCoreKt },
   { path: 'app/src/main/java/com/otgflashtool/app/protocol/DownloadModeProtocol.kt', content: downloadModeProtocolKt },
   { path: 'app/src/main/java/com/otgflashtool/app/protocol/SamsungAtModemProtocol.kt', content: samsungAtModemProtocolKt },
@@ -259,6 +266,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/java/com/otgflashtool/app/ui/PeerLinkUi.kt', content: peerLinkUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/OtgMonitorAndParsersUi.kt', content: otgMonitorAndParsersUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/StockRestoreAndPatchUi.kt', content: stockRestoreAndPatchUiKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/ui/DriverCoreUpdaterUi.kt', content: driverCoreUpdaterUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/BeginnerGuideSection.kt', content: beginnerGuideSectionKt },
   { path: 'app/src/main/java/com/otgflashtool/app/util/AppHelpers.kt', content: appHelpersKt },
   { path: 'fastlane/metadata/android/en-US/title.txt', content: fastlaneEnTitle },
@@ -307,6 +315,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/en-US/changelogs/50.txt', content: fastlaneEnChangelog50 },
   { path: 'fastlane/metadata/android/en-US/changelogs/51.txt', content: fastlaneEnChangelog51 },
   { path: 'fastlane/metadata/android/en-US/changelogs/52.txt', content: fastlaneEnChangelog52 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/53.txt', content: fastlaneEnChangelog53 },
   { path: 'fastlane/metadata/android/fa-IR/title.txt', content: fastlaneFaTitle },
   { path: 'fastlane/metadata/android/fa-IR/short_description.txt', content: fastlaneFaShort },
   { path: 'fastlane/metadata/android/fa-IR/full_description.txt', content: fastlaneFaFull },
@@ -353,6 +362,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/fa-IR/changelogs/50.txt', content: fastlaneFaChangelog50 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/51.txt', content: fastlaneFaChangelog51 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/52.txt', content: fastlaneFaChangelog52 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/53.txt', content: fastlaneFaChangelog53 },
 ];
 
 const CRC32_TABLE = (() => {

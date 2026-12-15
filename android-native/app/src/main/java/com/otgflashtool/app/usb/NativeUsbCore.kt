@@ -7,6 +7,7 @@ import android.hardware.usb.UsbEndpoint
 import android.hardware.usb.UsbInterface
 import android.hardware.usb.UsbManager
 import android.os.Build
+import java.util.concurrent.ConcurrentHashMap
 
 enum class DetectedProtocol {
     DOWNLOAD_MODE,
@@ -29,7 +30,40 @@ data class UsbDriverProfile(
     val driverLabel: String
 )
 
+data class DynamicUsbDriverRule(
+    val vendorId: Int,
+    val productId: Int,
+    val vendorName: String,
+    val driverLabel: String,
+    val protocolHint: DetectedProtocol? = null
+)
+
 object UsbDriverRegistry {
+    private val dynamicVendorNames = ConcurrentHashMap<Int, String>()
+    private val dynamicPidRules = ConcurrentHashMap<Long, DynamicUsbDriverRule>()
+
+    private fun ruleKey(vid: Int, pid: Int): Long =
+        ((vid.toLong() and 0xFFFFL) shl 16) or (pid.toLong() and 0xFFFFL)
+
+    @Synchronized
+    fun applyDynamicRules(rules: List<DynamicUsbDriverRule>) {
+        dynamicVendorNames.clear()
+        dynamicPidRules.clear()
+        for (rule in rules) {
+            if (rule.vendorName.isNotBlank()) {
+                dynamicVendorNames[rule.vendorId] = rule.vendorName
+            }
+            if (rule.productId > 0) {
+                dynamicPidRules[ruleKey(rule.vendorId, rule.productId)] = rule
+            }
+        }
+    }
+
+    fun getDynamicRule(vendorId: Int, productId: Int): DynamicUsbDriverRule? =
+        dynamicPidRules[ruleKey(vendorId, productId)]
+
+    fun activeDynamicRuleCount(): Int = dynamicPidRules.size
+
     private val VENDOR_NAMES = mapOf(
         0x04E8 to "Samsung",
         0x18D1 to "Google / Pixel / AOSP",
@@ -83,12 +117,24 @@ object UsbDriverRegistry {
         0x067B to "Prolific PL2303 USB-Serial"
     )
 
-    fun getVendorDisplayName(vendorId: Int): String = VENDOR_NAMES[vendorId] ?: "Android USB"
+    fun getVendorDisplayName(vendorId: Int): String =
+        dynamicVendorNames[vendorId] ?: VENDOR_NAMES[vendorId] ?: "Android USB"
 
     fun identify(device: UsbDevice, protocol: DetectedProtocol): UsbDriverProfile {
         val vid = device.vendorId
         val pid = device.productId
-        val vendor = VENDOR_NAMES[vid] ?: "Android USB"
+        val dynamicRule = dynamicPidRules[ruleKey(vid, pid)]
+        val vendor = dynamicRule?.vendorName?.takeIf { it.isNotBlank() }
+            ?: dynamicVendorNames[vid]
+            ?: VENDOR_NAMES[vid]
+            ?: "Android USB"
+
+        if (dynamicRule != null &&
+            dynamicRule.driverLabel.isNotBlank() &&
+            (dynamicRule.protocolHint == null || dynamicRule.protocolHint == protocol)
+        ) {
+            return UsbDriverProfile(vendorName = vendor, driverLabel = dynamicRule.driverLabel)
+        }
 
         val label = when {
             vid == 0x04E8 && protocol == DetectedProtocol.DOWNLOAD_MODE ->
@@ -279,8 +325,12 @@ object NativeUsbCore {
         var hasMtp = false
         var hasMassStorage = false
 
+        val dynamicHint = UsbDriverRegistry.getDynamicRule(device.vendorId, device.productId)?.protocolHint
         val isSamsung = device.vendorId == TARGET_VENDOR_ID
-        val isDownloadPid = isSamsung && device.productId in DOWNLOAD_MODE_PIDS
+        val isDownloadPid = isSamsung && (
+            device.productId in DOWNLOAD_MODE_PIDS ||
+                dynamicHint == DetectedProtocol.DOWNLOAD_MODE
+            )
 
         fun scanInterface(iface: UsbInterface) {
             if (iface.interfaceClass == ADB_CLASS && iface.interfaceSubclass == ADB_SUBCLASS) {
@@ -336,6 +386,7 @@ object NativeUsbCore {
             device.vendorId == 0x0E8D && device.productId in MTK_PRELOADER_PIDS -> DetectedProtocol.MTK_BROM
             device.vendorId == 0x1782 && !hasMtp && !hasMassStorage -> DetectedProtocol.UNISOC_DOWNLOAD
             device.vendorId in UART_SERIAL_VIDS -> DetectedProtocol.UART_SERIAL
+            dynamicHint != null && dynamicHint != DetectedProtocol.UNKNOWN -> dynamicHint
             hasMassStorage -> DetectedProtocol.USB_MASS_STORAGE
             hasMtp -> DetectedProtocol.MTP_ONLY
             else -> DetectedProtocol.UNKNOWN
