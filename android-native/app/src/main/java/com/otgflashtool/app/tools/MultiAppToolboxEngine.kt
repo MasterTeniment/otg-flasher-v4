@@ -50,12 +50,6 @@ data class FileChecksumReport(
     val elapsedMs: Long
 )
 
-data class EcosystemToolEntry(
-    val name: String,
-    val originGroup: String,
-    val integratedFeature: String
-)
-
 object MultiAppToolboxEngine {
 
     private const val PAC_MAGIC = 0xFFFAFFFA.toInt()
@@ -793,36 +787,6 @@ object MultiAppToolboxEngine {
             file.writeBytes(payload)
             return file.absolutePath
         }
-    }
-
-    // =========================================================================
-    // 7. Integrated Mobile-to-Mobile + External Flasher Capabilities Reference
-    // =========================================================================
-
-    fun ecosystemCatalog(isFa: Boolean): List<EcosystemToolEntry> = if (isFa) {
-        listOf(
-            EcosystemToolEntry("Bugjaeger Mobile ADB", "فهرست ابزارها", "نمایشگر زنده صفحه گوشی تاچ‌شکسته (Screenshot Mirror) + کنترل کلید/لمس + Shell/APK"),
-            EcosystemToolEntry("aShell You", "فهرست ابزارها", "مانیتور زنده Logcat با فیلتر سطح V/D/I/W/E و تگ + خروجی متنی + ADB OTG"),
-            EcosystemToolEntry("Leaf Flasher / FB Flasher", "فهرست ابزارها", "استخراج جریانی OTA payload.bin (CrAU)، پشتیبانی FastbootD و ADB Sideload بدون روت"),
-            EcosystemToolEntry("ROM Flasher / NekoFlash", "فهرست و خارج فهرست", "خواندن و اجرای خودکار اسکریپت‌های flash_all.sh و flash_all.bat درون رام‌های شیائومی/AOSP"),
-            EcosystemToolEntry("Xperia FlashTool / Newflasher", "فهرست و خارج فهرست", "شناسه GordonGate 0x0FCE:0xB00B/0x51DA، پکت‌های باینری S1 + خواندن .ftf و هدرهای .sin"),
-            EcosystemToolEntry("spd_dump (Unisoc / Spreadtrum)", "خارج از فهرست", "فریمینگ HDLC 0x7E + CRC16، خواندن و استخراج مستقیم پارتیشن‌های فایل .pac"),
-            EcosystemToolEntry("Kernel Flasher / AnyKernel3", "خارج از فهرست", "تحلیل کامل بسته‌های کرنل AnyKernel3 (anykernel.sh، کدنام دستگاه و بلوک هدف) + صف Flashify"),
-            EcosystemToolEntry("Androfus / USB-Serial", "فهرست ابزارها", "محاسبه هم‌زمان MD5/SHA-1/SHA-256/CRC32 + درایور مبدل‌های UART (FTDI/CP210x/CH340/PL2303)"),
-            EcosystemToolEntry("MTKClient / Qualcomm EDL / PixelFlasher / LADB", "خارج از فهرست", "سنک MediaTek BROM و ریبوت Preloader، هندشیک Sahara 9008، فلش پکیج Pixel و ADB بی‌سیم جفت‌شونده")
-        )
-    } else {
-        listOf(
-            EcosystemToolEntry("Bugjaeger Mobile ADB", "User List", "Live Target Screen Mirror for broken-touch phones + Remote Keys/Tap + ADB OTG"),
-            EcosystemToolEntry("aShell You", "User List", "Live Logcat Viewer with V/D/I/W/E priority & tag filtering + log export"),
-            EcosystemToolEntry("Leaf Flasher / FB Flasher", "User List", "Zero-root OTA payload.bin (CrAU) streaming extractor, FastbootD & ADB Sideload"),
-            EcosystemToolEntry("ROM Flasher / NekoFlash", "List & External", "Auto-parses flash_all.sh & flash_all.bat inside Xiaomi/OnePlus/AOSP ROM ZIPs"),
-            EcosystemToolEntry("Xperia FlashTool / Newflasher", "List & External", "GordonGate 0x0FCE:0xB00B/0x51DA, S1 binary packet probe & .ftf/.sin inspector"),
-            EcosystemToolEntry("spd_dump (Unisoc / Spreadtrum)", "External", "HDLC 0x7E + CRC16-CCITT probe, .pac header/table parser & binary partition extractor"),
-            EcosystemToolEntry("Kernel Flasher / AnyKernel3", "External", "AnyKernel3 anykernel.sh inspector + Flashify multi-ZIP queue execution"),
-            EcosystemToolEntry("Androfus / USB-Serial", "User List", "Streaming MD5/SHA-1/SHA-256/CRC32 checksums + FTDI/CP210x/CH340/PL2303 UART detection"),
-            EcosystemToolEntry("MTKClient / Qualcomm EDL / PixelFlasher / LADB", "External", "MTK BROM & Preloader reboot, Sahara EDL handshake, Pixel image-*.zip & Wireless ADB pairing")
-        )
     }
 
     // =========================================================================

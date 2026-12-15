@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.otgflashtool.app.tools.FileChecksumReport
-import com.otgflashtool.app.tools.MultiAppToolboxEngine
 import com.otgflashtool.app.tools.ParsedPackageReport
 import com.otgflashtool.app.tools.UnisocPacEntry
 
@@ -104,8 +103,6 @@ fun OtgLiveMonitorAndEcosystemSection(
         }
     }
 
-    val ecosystemList = remember(isFa) { MultiAppToolboxEngine.ecosystemCatalog(isFa) }
-
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
         // Card 1: Live Target Screen Mirror & Broken-Touch Remote Input
         Card(
@@ -132,7 +129,7 @@ fun OtgLiveMonitorAndEcosystemSection(
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
                             text = if (isFa) {
-                                "نمایشگر زنده صفحه گوشی دوم + کنترل گوشی تاچ‌شکسته (Bugjaeger)"
+                                "نمایشگر زنده صفحه گوشی دوم + کنترل گوشی تاچ‌شکسته"
                             } else {
                                 "Live Target Screen Mirror & Broken-Touch Control"
                             },
@@ -349,7 +346,7 @@ fun OtgLiveMonitorAndEcosystemSection(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = if (isFa) "مانیتور زنده Logcat با فیلتر سطح و تگ (aShell You)" else "Live Logcat Viewer & Filter",
+                            text = if (isFa) "مانیتور زنده Logcat با فیلتر سطح و تگ" else "Live Logcat Viewer & Filter",
                             fontWeight = FontWeight.Bold,
                             fontSize = 14.sp,
                             color = Color.White
@@ -461,50 +458,6 @@ fun OtgLiveMonitorAndEcosystemSection(
                                 lineHeight = 13.sp
                             )
                         }
-                    }
-                }
-            }
-        }
-
-        // Card 4: Integrated Mobile-to-Mobile + External Flasher Ecosystem Capabilities
-        Card(
-            colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .fillMaxWidth()
-                .border(1.dp, Color(0xFF334155), RoundedCornerShape(16.dp))
-        ) {
-            Column(
-                modifier = Modifier.padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Text(
-                    text = if (isFa) {
-                        "قابلیت‌های تلفیق‌شده از ابزارهای موبایل‌به‌موبایل و پروژه‌های تخصصی خارج فهرست"
-                    } else {
-                        "Integrated Capabilities from Mobile-to-Mobile & External Flasher Tools"
-                    },
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 13.sp,
-                    color = Color.White
-                )
-                ecosystemList.forEach { item ->
-                    Column(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFF0B1120), RoundedCornerShape(8.dp))
-                            .padding(8.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(item.name, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color(0xFF60A5FA))
-                            Text(item.originGroup, fontSize = 9.sp, color = Color(0xFF94A3B8))
-                        }
-                        Text(item.integratedFeature, fontSize = 10.sp, color = Color(0xFFCBD5E1), lineHeight = 14.sp)
                     }
                 }
             }
