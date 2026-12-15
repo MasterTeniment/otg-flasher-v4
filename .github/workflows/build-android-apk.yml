@@ -55,7 +55,16 @@ jobs:
             fi
           fi
 
-      - name: Decode Release Keystore (if configured in GitHub Secrets)
+      - name: Cache persistent community signing keystore (when no Release secret is set)
+        if: env.HAS_SECRET_KEYSTORE != 'true'
+        uses: actions/cache@v4
+        with:
+          path: ~/.android/otgflashtool-ci.jks
+          key: otgflashtool-ci-keystore-v1
+        env:
+          HAS_SECRET_KEYSTORE: ${{ secrets.KEYSTORE_BASE64 != '' }}
+
+      - name: Decode Release Keystore or prepare CI Release Keystore
         id: signing
         env:
           KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
@@ -67,10 +76,21 @@ jobs:
             echo "$KEYSTORE_BASE64" | base64 --decode > "${{ runner.temp }}/release.jks"
             echo "signed=true" >> "$GITHUB_OUTPUT"
             echo "keystore_path=${{ runner.temp }}/release.jks" >> "$GITHUB_OUTPUT"
-            echo "Release signing keystore detected — will build signed Release APK."
+            echo "Release signing keystore secret detected — will build signed Release APK."
           else
+            mkdir -p ~/.android
+            if [ ! -f ~/.android/otgflashtool-ci.jks ]; then
+              keytool -genkeypair -v \
+                -keystore ~/.android/otgflashtool-ci.jks \
+                -storepass android \
+                -alias otgflashtool \
+                -keypass android \
+                -keyalg RSA -keysize 2048 -validity 10000 \
+                -dname "CN=OTG FlashTool Community,O=Teniment,C=US"
+            fi
             echo "signed=false" >> "$GITHUB_OUTPUT"
-            echo "No Release signing secrets set — will verify unsigned Release APK + Debug APK."
+            echo "ci_keystore=$HOME/.android/otgflashtool-ci.jks" >> "$GITHUB_OUTPUT"
+            echo "No Release signing secrets set — will zipalign & v1/v2/v3 sign Release APK with cached CI keystore."
           fi
 
       - name: Set up Gradle 8.7
@@ -78,7 +98,7 @@ jobs:
         with:
           gradle-version: '8.7'
 
-      - name: Build Release APK (signed if keystore secrets present, otherwise F-Droid unsigned)
+      - name: Build Release APK
         working-directory: ${{ steps.detect_dir.outputs.dir }}
         env:
           RELEASE_STORE_FILE: ${{ steps.signing.outputs.keystore_path }}
@@ -95,19 +115,7 @@ jobs:
             exit 1
           fi
 
-      - name: Build Debug APK
-        working-directory: ${{ steps.detect_dir.outputs.dir }}
-        run: |
-          set -o pipefail
-          LOG="${{ runner.temp }}/gradle-debug.log"
-          if ! gradle assembleDebug --stacktrace --console=plain 2>&1 | tee "$LOG"; then
-            grep -E '^e: ' "$LOG" | head -n 30 | while IFS= read -r line; do
-              echo "::error::${line}"
-            done
-            exit 1
-          fi
-
-      - name: Prepare APK artifacts
+      - name: Prepare zipaligned & v1/v2/v3 signed Release APK artifacts
         id: artifacts
         working-directory: ${{ steps.detect_dir.outputs.dir }}
         run: |
@@ -116,27 +124,44 @@ jobs:
           VERSION_CODE=$(grep -E 'versionCode\s*=' app/build.gradle.kts | head -n 1 | sed -E 's/[^0-9]//g')
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VERSION_CODE}" >> "$GITHUB_OUTPUT"
+
+          SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          ZIPALIGN=$(find "$SDK/build-tools" -type f -name zipalign 2>/dev/null | sort -V | tail -n 1 || true)
+          APKSIGNER=$(find "$SDK/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
+
           if [ "${{ steps.signing.outputs.signed }}" = "true" ] && [ -f "app/build/outputs/apk/release/app-release.apk" ]; then
             cp app/build/outputs/apk/release/app-release.apk "out/OTGFlashTool-v${VERSION}.apk"
             cp app/build/outputs/apk/release/app-release.apk "out/OTGFlashTool.apk"
             echo "release_apk=out/OTGFlashTool-v${VERSION}.apk" >> "$GITHUB_OUTPUT"
-          else
-            cp app/build/outputs/apk/debug/app-debug.apk "out/OTGFlashTool.apk"
-            if [ -f "app/build/outputs/apk/release/app-release-unsigned.apk" ]; then
-              cp app/build/outputs/apk/release/app-release-unsigned.apk "out/OTGFlashTool-v${VERSION}-unsigned.apk"
-            fi
+          elif [ -f "app/build/outputs/apk/release/app-release-unsigned.apk" ] && [ -n "$ZIPALIGN" ] && [ -n "$APKSIGNER" ]; then
+            ALIGNED_TMP="${{ runner.temp }}/app-release-aligned.apk"
+            "$ZIPALIGN" -p -f 4 app/build/outputs/apk/release/app-release-unsigned.apk "$ALIGNED_TMP"
+            "$APKSIGNER" sign \
+              --ks "${{ steps.signing.outputs.ci_keystore }}" \
+              --ks-key-alias otgflashtool \
+              --ks-pass pass:android \
+              --key-pass pass:android \
+              --v1-signing-enabled true \
+              --v2-signing-enabled true \
+              --v3-signing-enabled true \
+              --out "out/OTGFlashTool.apk" \
+              "$ALIGNED_TMP"
+            cp "out/OTGFlashTool.apk" "out/OTGFlashTool-v${VERSION}.apk"
+            rm -f "$ALIGNED_TMP"
             echo "release_apk=out/OTGFlashTool.apk" >> "$GITHUB_OUTPUT"
+          else
+            echo "Error: Could not produce signed Release APK."
+            exit 1
           fi
           ls -lh out/
 
-      - name: Verify signed APK signature
-        if: steps.signing.outputs.signed == 'true'
+      - name: Verify APK signature (v1/v2/v3)
         working-directory: ${{ steps.detect_dir.outputs.dir }}
         run: |
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER=$(find "$SDK/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose "${{ steps.artifacts.outputs.release_apk }}"
+            "$APKSIGNER" verify --verbose "out/OTGFlashTool.apk"
           fi
 
       - name: Clean up temporary keystore
@@ -164,8 +189,12 @@ jobs:
             echo "# OTG FlashTool v${VERSION} (Build ${VCODE})"
             echo ""
             if [ -f "$FA_LOG" ]; then
+              echo "<div dir=\"rtl\">"
+              echo ""
               echo "## تغییرات آپدیت (فارسی)"
               cat "$FA_LOG"
+              echo ""
+              echo "</div>"
               echo ""
             fi
             if [ -f "$EN_LOG" ]; then
@@ -199,29 +228,37 @@ jobs:
           TITLE="OTG FlashTool ${TAG}"
           if gh release view "$TAG" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK_PATH" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES_FILE"
+            gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES_FILE" --latest
           else
             gh release create "$TAG" "$APK_PATH" \
               --title "$TITLE" \
-              --notes-file "$NOTES_FILE"
+              --notes-file "$NOTES_FILE" \
+              --latest
           fi
 
-      - name: Update latest-apk Rolling Release (on main push)
+      - name: Publish versioned Latest release & sync rolling asset (on main push)
         if: "!startsWith(github.ref, 'refs/tags/v')"
         continue-on-error: true
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          TAG="latest-apk"
           VERSION="${{ steps.artifacts.outputs.version }}"
-          APK_PATH="${{ steps.detect_dir.outputs.dir }}/out/OTGFlashTool.apk"
+          VERSION_TAG="v${VERSION}"
+          APK_PATH="${{ steps.detect_dir.outputs.dir }}/${{ steps.artifacts.outputs.release_apk }}"
+          ROLLING_APK="${{ steps.detect_dir.outputs.dir }}/out/OTGFlashTool.apk"
           NOTES_FILE="${{ runner.temp }}/release-notes.md"
-          TITLE="OTG FlashTool v${VERSION} — Native Android APK"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES_FILE"
+          TITLE="OTG FlashTool ${VERSION_TAG} — Native Android APK"
+          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
+            gh release upload "$VERSION_TAG" "$APK_PATH" --clobber
+            gh release edit "$VERSION_TAG" --title "$TITLE" --notes-file "$NOTES_FILE" --latest
           else
-            gh release create "$TAG" "$APK_PATH" \
+            gh release create "$VERSION_TAG" "$APK_PATH" \
+              --target "${GITHUB_SHA}" \
               --title "$TITLE" \
-              --notes-file "$NOTES_FILE"
+              --notes-file "$NOTES_FILE" \
+              --latest
+          fi
+          if gh release view "latest-apk" >/dev/null 2>&1; then
+            gh release upload "latest-apk" "$ROLLING_APK" --clobber
+            gh release edit "latest-apk" --title "OTG FlashTool ${VERSION_TAG} (Rolling)" --notes-file "$NOTES_FILE" --latest=false
           fi

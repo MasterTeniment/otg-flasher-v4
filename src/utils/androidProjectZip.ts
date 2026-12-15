@@ -1,4 +1,6 @@
 import workflowYml from '@/.github/workflows/build-android-apk.yml?raw';
+import devcontainerJson from '@/.devcontainer/devcontainer.json?raw';
+import devcontainerSetupSh from '@/.devcontainer/setup.sh?raw';
 import readmeMd from '@/android-native/README.md?raw';
 import settingsGradleKts from '@/android-native/settings.gradle.kts?raw';
 import rootBuildGradleKts from '@/android-native/build.gradle.kts?raw';
@@ -52,6 +54,7 @@ import proToolkitUiKt from '@/android-native/app/src/main/java/com/otgflashtool/
 import peerLinkUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/PeerLinkUi.kt?raw';
 import otgMonitorAndParsersUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/OtgMonitorAndParsersUi.kt?raw';
 import stockRestoreAndPatchUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/StockRestoreAndPatchUi.kt?raw';
+import beginnerGuideSectionKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/BeginnerGuideSection.kt?raw';
 import appHelpersKt from '@/android-native/app/src/main/java/com/otgflashtool/app/util/AppHelpers.kt?raw';
 import fastlaneEnTitle from '@/android-native/fastlane/metadata/android/en-US/title.txt?raw';
 import fastlaneEnShort from '@/android-native/fastlane/metadata/android/en-US/short_description.txt?raw';
@@ -94,6 +97,11 @@ import fastlaneEnChangelog44 from '@/android-native/fastlane/metadata/android/en
 import fastlaneEnChangelog45 from '@/android-native/fastlane/metadata/android/en-US/changelogs/45.txt?raw';
 import fastlaneEnChangelog46 from '@/android-native/fastlane/metadata/android/en-US/changelogs/46.txt?raw';
 import fastlaneEnChangelog47 from '@/android-native/fastlane/metadata/android/en-US/changelogs/47.txt?raw';
+import fastlaneEnChangelog48 from '@/android-native/fastlane/metadata/android/en-US/changelogs/48.txt?raw';
+import fastlaneEnChangelog49 from '@/android-native/fastlane/metadata/android/en-US/changelogs/49.txt?raw';
+import fastlaneEnChangelog50 from '@/android-native/fastlane/metadata/android/en-US/changelogs/50.txt?raw';
+import fastlaneEnChangelog51 from '@/android-native/fastlane/metadata/android/en-US/changelogs/51.txt?raw';
+import fastlaneEnChangelog52 from '@/android-native/fastlane/metadata/android/en-US/changelogs/52.txt?raw';
 import fastlaneFaTitle from '@/android-native/fastlane/metadata/android/fa-IR/title.txt?raw';
 import fastlaneFaShort from '@/android-native/fastlane/metadata/android/fa-IR/short_description.txt?raw';
 import fastlaneFaFull from '@/android-native/fastlane/metadata/android/fa-IR/full_description.txt?raw';
@@ -135,6 +143,11 @@ import fastlaneFaChangelog44 from '@/android-native/fastlane/metadata/android/fa
 import fastlaneFaChangelog45 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/45.txt?raw';
 import fastlaneFaChangelog46 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/46.txt?raw';
 import fastlaneFaChangelog47 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/47.txt?raw';
+import fastlaneFaChangelog48 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/48.txt?raw';
+import fastlaneFaChangelog49 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/49.txt?raw';
+import fastlaneFaChangelog50 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/50.txt?raw';
+import fastlaneFaChangelog51 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/51.txt?raw';
+import fastlaneFaChangelog52 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/52.txt?raw';
 
 const LICENSE_MIT_TEXT = `MIT License
 
@@ -189,6 +202,8 @@ export const ANDROID_WORKFLOW_YAML = workflowYml;
 
 export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: '.github/workflows/build-android-apk.yml', content: workflowYml },
+  { path: '.devcontainer/devcontainer.json', content: devcontainerJson },
+  { path: '.devcontainer/setup.sh', content: devcontainerSetupSh },
   { path: 'README.md', content: readmeMd },
   { path: 'LICENSE', content: LICENSE_MIT_TEXT },
   { path: '.gitignore', content: ANDROID_GITIGNORE_TEXT },
@@ -244,6 +259,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/java/com/otgflashtool/app/ui/PeerLinkUi.kt', content: peerLinkUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/OtgMonitorAndParsersUi.kt', content: otgMonitorAndParsersUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/StockRestoreAndPatchUi.kt', content: stockRestoreAndPatchUiKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/ui/BeginnerGuideSection.kt', content: beginnerGuideSectionKt },
   { path: 'app/src/main/java/com/otgflashtool/app/util/AppHelpers.kt', content: appHelpersKt },
   { path: 'fastlane/metadata/android/en-US/title.txt', content: fastlaneEnTitle },
   { path: 'fastlane/metadata/android/en-US/short_description.txt', content: fastlaneEnShort },
@@ -286,6 +302,11 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/en-US/changelogs/45.txt', content: fastlaneEnChangelog45 },
   { path: 'fastlane/metadata/android/en-US/changelogs/46.txt', content: fastlaneEnChangelog46 },
   { path: 'fastlane/metadata/android/en-US/changelogs/47.txt', content: fastlaneEnChangelog47 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/48.txt', content: fastlaneEnChangelog48 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/49.txt', content: fastlaneEnChangelog49 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/50.txt', content: fastlaneEnChangelog50 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/51.txt', content: fastlaneEnChangelog51 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/52.txt', content: fastlaneEnChangelog52 },
   { path: 'fastlane/metadata/android/fa-IR/title.txt', content: fastlaneFaTitle },
   { path: 'fastlane/metadata/android/fa-IR/short_description.txt', content: fastlaneFaShort },
   { path: 'fastlane/metadata/android/fa-IR/full_description.txt', content: fastlaneFaFull },
@@ -327,6 +348,11 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/fa-IR/changelogs/45.txt', content: fastlaneFaChangelog45 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/46.txt', content: fastlaneFaChangelog46 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/47.txt', content: fastlaneFaChangelog47 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/48.txt', content: fastlaneFaChangelog48 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/49.txt', content: fastlaneFaChangelog49 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/50.txt', content: fastlaneFaChangelog50 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/51.txt', content: fastlaneFaChangelog51 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/52.txt', content: fastlaneFaChangelog52 },
 ];
 
 const CRC32_TABLE = (() => {

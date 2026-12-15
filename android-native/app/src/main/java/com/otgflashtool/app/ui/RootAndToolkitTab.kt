@@ -7,6 +7,8 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -2045,7 +2047,7 @@ fun MultiBrandFlasherCard(
                 Icon(Icons.Default.PhoneAndroid, contentDescription = null, tint = Color(0xFF818CF8), modifier = Modifier.size(20.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = if (isFa) "موتور فلش همه برندها (Motorola / Pixel / OnePlus / OPPO / Sony / Nokia / HTC / Vivo / Infinix...)" else "Universal Multi-Brand Firmware & OTG Flasher",
+                        text = if (isFa) "موتور فلش همه برندها (شیائومی / موتورولا / پیکسل / وان‌پلاس / اوپو / سونی / نوکیا / اچ‌تی‌سی...)" else "Universal Multi-Brand Firmware & OTG Flasher",
                         fontWeight = FontWeight.Bold,
                         fontSize = 14.sp,
                         color = Color.White
@@ -2096,12 +2098,12 @@ fun MultiBrandFlasherCard(
                 }
             }
 
-            // Brand selector strip
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            // Brand selector grid (all brands visible without horizontal clipping)
+            @OptIn(ExperimentalLayoutApi::class)
+            FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
                 BrandFlashProfile.values().forEach { brand ->
                     val sel = selectedBrand == brand
@@ -2111,7 +2113,7 @@ fun MultiBrandFlasherCard(
                             onClick = { onSelectBrand(brand) },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF4F46E5)),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.height(30.dp)
                         ) {
                             Text(label, fontSize = 10.sp, maxLines = 1)
                         }
@@ -2119,7 +2121,7 @@ fun MultiBrandFlasherCard(
                         OutlinedButton(
                             onClick = { onSelectBrand(brand) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
-                            modifier = Modifier.height(32.dp)
+                            modifier = Modifier.height(30.dp)
                         ) {
                             Text(label, fontSize = 10.sp, maxLines = 1)
                         }
@@ -2667,7 +2669,10 @@ fun KeepAliveInlineSwitch(
         content = {
             activeOrder.forEach { tabKey ->
                 key(tabKey) {
-                    Box(modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
                         content(tabKey)
                     }
                 }

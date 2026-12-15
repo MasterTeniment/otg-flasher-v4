@@ -271,7 +271,7 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.3.1"
+private const val APP_VERSION_LABEL = "v4.3.3"
 
 private data class LogLineItem(
     val id: Long,
@@ -3075,28 +3075,6 @@ class MainActivity : ComponentActivity() {
                         }
                     },
                     actions = {
-                        if (rootStatusState.isGranted) {
-                            OutlinedButton(
-                                onClick = { selectedTab = 2 },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.padding(end = 4.dp)
-                            ) {
-                                Text("Root ⚡", fontSize = 10.sp, color = Color(0xFF34D399), fontWeight = FontWeight.Bold)
-                            }
-                        } else if (shizukuStatusState.isReady) {
-                            OutlinedButton(
-                                onClick = { selectedTab = 2 },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.padding(end = 4.dp)
-                            ) {
-                                Text(
-                                    text = if (shizukuStatusState.isRootMode) "Sui ⚡" else "Shizuku",
-                                    fontSize = 10.sp,
-                                    color = if (shizukuStatusState.isRootMode) Color(0xFF34D399) else Color(0xFF22D3EE),
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
                         OutlinedButton(
                             onClick = { showLanguagePickerDialog = true },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),

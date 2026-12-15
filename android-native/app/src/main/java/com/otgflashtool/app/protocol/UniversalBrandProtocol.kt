@@ -49,6 +49,23 @@ enum class BrandFlashProfile(
             BrandOemCommand("اطلاعات بوت‌لودر OEM", "OEM Device Info", "oem device-info")
         )
     ),
+    XIAOMI_REDMI_POCO(
+        displayNameFa = "شیائومی / ردمی / پوکو (Xiaomi)",
+        displayNameEn = "Xiaomi / Redmi / POCO",
+        usbVidLabel = "0x2717 / 0x18D1 / 0x05C6",
+        keyComboFa = "ولوم پایین + پاور هم‌زمان هنگام روشن شدن (FASTBOOT با خرگوش/متن نارنجی)",
+        keyComboEn = "Hold Vol Down + Power during boot (FASTBOOT Mode)",
+        guideFa = "پشتیبانی از Fastboot و FastbootD گوشی‌های Xiaomi, Redmi و POCO، بررسی قفل بوت‌لودر و Anti-Rollback، و خروج به EDL 9008 در مدل‌های کوالکام.",
+        guideEn = "Fastboot & FastbootD flashing for Xiaomi, Redmi & POCO: device-info, product/anti check, FastbootD & EDL 9008.",
+        oemCommands = listOf(
+            BrandOemCommand("وضعیت قفل و بوت‌لودر", "oem device-info", "oem device-info"),
+            BrandOemCommand("بررسی مدل (product)", "getvar:product", "getvar:product"),
+            BrandOemCommand("بررسی Anti-Rollback", "getvar:anti", "getvar:anti"),
+            BrandOemCommand("تمام متغیرها (getvar:all)", "getvar:all", "getvar:all"),
+            BrandOemCommand("ورود به FastbootD", "reboot-fastboot", "reboot-fastboot"),
+            BrandOemCommand("ورود به EDL 9008", "oem edl", "oem edl", requiresConfirm = true)
+        )
+    ),
     MOTOROLA(
         displayNameFa = "موتورولا / لنوو (Motorola)",
         displayNameEn = "Motorola / Lenovo",

@@ -8,6 +8,7 @@ import {
   ExternalLink,
   FolderArchive,
   Smartphone,
+  Terminal,
   WifiOff,
   X,
 } from 'lucide-react';
@@ -82,7 +83,7 @@ export function AppInstallCard({ compact = false }: AppInstallCardProps) {
               className="min-h-[44px] px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white transition-colors flex items-center gap-2 whitespace-nowrap"
             >
               <FolderArchive className="w-4 h-4 shrink-0" />
-              <span>دانلود سورس APK اندروید v4.1.0 (.zip)</span>
+              <span>دانلود سورس APK اندروید v4.3.3 (.zip)</span>
             </button>
 
             <button
@@ -253,6 +254,15 @@ export function AppInstallCard({ compact = false }: AppInstallCardProps) {
                     <Download className="w-3.5 h-3.5" />
                     <span>دانلود مجدد ZIP</span>
                   </button>
+                  <a
+                    href="https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=MasterTeniment/otg-flasher-v4"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="min-h-[40px] px-3 py-1.5 text-xs font-medium rounded-lg border border-blue-300 dark:border-blue-800 bg-blue-50 dark:bg-blue-950/40 text-blue-800 dark:text-blue-200 hover:bg-blue-100 dark:hover:bg-blue-900/50 flex items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <Terminal className="w-3.5 h-3.5" />
+                    <span>باز کردن در GitHub Codespaces</span>
+                  </a>
                 </div>
               </div>
             </div>

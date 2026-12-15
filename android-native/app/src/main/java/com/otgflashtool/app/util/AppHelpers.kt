@@ -7,6 +7,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.DocumentsContract
+import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -22,11 +23,13 @@ data class UpdateCheckResult(
 )
 
 object UpdateChecker {
+    private const val RELEASES_LIST_API = "https://api.github.com/repos/MasterTeniment/otg-flasher-v4/releases?per_page=10"
     private const val LATEST_RELEASE_API = "https://api.github.com/repos/MasterTeniment/otg-flasher-v4/releases/latest"
     const val RELEASES_PAGE_URL = "https://github.com/MasterTeniment/otg-flasher-v4/releases"
+    private val SEMVER_REGEX = Regex("""(?i)\bv?(\d+\.\d+(?:\.\d+)?)\b""")
 
-    fun checkLatestRelease(currentVersion: String): UpdateCheckResult {
-        val conn = (URL(LATEST_RELEASE_API).openConnection() as HttpURLConnection).apply {
+    private fun httpGetJson(url: String, currentVersion: String): String {
+        val conn = (URL(url).openConnection() as HttpURLConnection).apply {
             requestMethod = "GET"
             connectTimeout = 6000
             readTimeout = 6000
@@ -38,41 +41,78 @@ object UpdateChecker {
             if (code !in 200..299) {
                 throw IllegalStateException("HTTP $code")
             }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val json = JSONObject(body)
-            val tag = json.optString("tag_name", currentVersion)
-            val htmlUrl = json.optString("html_url", RELEASES_PAGE_URL)
-            val notes = json.optString("body", "").take(500)
-            return UpdateCheckResult(
-                currentVersion = currentVersion,
-                latestTag = tag,
-                releaseUrl = htmlUrl,
-                isUpdateAvailable = isNewerVersion(tag, currentVersion),
-                releaseNotes = notes
-            )
+            return conn.inputStream.bufferedReader().use { it.readText() }
         } finally {
             conn.disconnect()
         }
     }
 
-    fun isNewerVersion(remoteTag: String, localTag: String): Boolean {
-        val r = parseSemver(remoteTag)
-        val l = parseSemver(localTag)
-        val maxLen = maxOf(r.size, l.size)
-        for (i in 0 until maxLen) {
-            val rv = r.getOrElse(i) { 0 }
-            val lv = l.getOrElse(i) { 0 }
-            if (rv > lv) return true
-            if (rv < lv) return false
+    private fun toResult(json: JSONObject, currentVersion: String): UpdateCheckResult {
+        val rawTag = json.optString("tag_name", "")
+        val releaseName = json.optString("name", "")
+        val notes = json.optString("body", "")
+        val resolvedTag = extractVersionTag(rawTag, releaseName, notes) ?: currentVersion
+        val htmlUrl = json.optString("html_url", RELEASES_PAGE_URL).ifBlank { RELEASES_PAGE_URL }
+        return UpdateCheckResult(
+            currentVersion = currentVersion,
+            latestTag = resolvedTag,
+            releaseUrl = htmlUrl,
+            isUpdateAvailable = isNewerVersion(resolvedTag, currentVersion),
+            releaseNotes = notes.take(500)
+        )
+    }
+
+    fun checkLatestRelease(currentVersion: String): UpdateCheckResult {
+        val listCandidate = runCatching {
+            val arr = JSONArray(httpGetJson(RELEASES_LIST_API, currentVersion))
+            var best: UpdateCheckResult? = null
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                if (obj.optBoolean("draft", false) || obj.optBoolean("prerelease", false)) continue
+                val candidate = toResult(obj, currentVersion)
+                if (best == null || compareSemver(candidate.latestTag, best.latestTag) > 0) {
+                    best = candidate
+                }
+            }
+            best
+        }.getOrNull()
+
+        if (listCandidate != null) return listCandidate
+
+        val json = JSONObject(httpGetJson(LATEST_RELEASE_API, currentVersion))
+        return toResult(json, currentVersion)
+    }
+
+    fun extractVersionTag(tagName: String, releaseName: String = "", body: String = ""): String? {
+        for (source in listOf(tagName, releaseName, body.lineSequence().take(6).joinToString(" "))) {
+            val match = SEMVER_REGEX.find(source)
+            if (match != null) {
+                return "v${match.groupValues[1]}"
+            }
         }
-        return false
+        return null
+    }
+
+    fun isNewerVersion(remoteTag: String, localTag: String): Boolean {
+        return compareSemver(remoteTag, localTag) > 0
+    }
+
+    fun compareSemver(aTag: String, bTag: String): Int {
+        val a = parseSemver(aTag)
+        val b = parseSemver(bTag)
+        val maxLen = maxOf(a.size, b.size)
+        for (i in 0 until maxLen) {
+            val av = a.getOrElse(i) { 0 }
+            val bv = b.getOrElse(i) { 0 }
+            if (av != bv) return av.compareTo(bv)
+        }
+        return 0
     }
 
     private fun parseSemver(tag: String): List<Int> {
-        return tag.trim()
-            .removePrefix("v")
-            .removePrefix("V")
-            .substringBefore('-')
+        val extracted = SEMVER_REGEX.find(tag)?.groupValues?.getOrNull(1)
+            ?: tag.trim().removePrefix("v").removePrefix("V").substringBefore('-')
+        return extracted
             .split('.')
             .map { it.toIntOrNull() ?: 0 }
     }

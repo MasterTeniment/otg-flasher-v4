@@ -1,0 +1,5 @@
+v4.3.2:
+- Update Checker & Release Sync Fix:
+  - Fixed in-app GitHub release version detection so rolling tags like latest-apk no longer cause false "up to date" reports when newer versions exist.
+  - Updated UpdateChecker to inspect recent stable releases and extract semantic versions from release tags, titles, and release notes.
+  - Configured GitHub Actions releases on main to publish and mark versioned vX.Y.Z tags as Latest and render Persian changelogs cleanly in RTL layout.
