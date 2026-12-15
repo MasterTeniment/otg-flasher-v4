@@ -342,7 +342,6 @@ object UniversalBrandProtocol {
         AUTO_PARTITION_MAP[stem]?.let { return it }
         if (stem.startsWith("bootloader")) return "bootloader"
         if (stem.startsWith("radio")) return "radio"
-        if (stem.startsWith("NON-HLOS")) return "modem"
         if (stem.startsWith("non-hlos")) return "modem"
         if (stem.startsWith("vbmeta_system")) return "vbmeta_system"
         if (stem.startsWith("vbmeta_vendor")) return "vbmeta_vendor"
@@ -470,7 +469,7 @@ object UniversalBrandProtocol {
                     while (true) {
                         val outerEntry = outer.nextEntry ?: break
                         if (outerEntry.name in nestedZipCandidates) {
-                            val innerZis = ZipInputStream(BufferedInputStream(outer, 64 * 1024))
+                            val innerZis = ZipInputStream(outer)
                             while (true) {
                                 val inner = innerZis.nextEntry ?: break
                                 if (!inner.isDirectory) {
@@ -764,7 +763,7 @@ object UniversalBrandProtocol {
                     val e = outer.nextEntry ?: break
                     if (nestedZipPath.isNotBlank()) {
                         if (e.name == nestedZipPath) {
-                            val inner = ZipInputStream(BufferedInputStream(outer, 64 * 1024))
+                            val inner = ZipInputStream(outer)
                             while (true) {
                                 if (isCancelled()) throw CancellationException("عملیات لغو شد.")
                                 val ie = inner.nextEntry ?: break
@@ -884,6 +883,13 @@ object UniversalBrandProtocol {
                     msmHwId = querySaharaExec(binding, rxBuf, 0x02)
                     if (serialHex.isNotBlank()) details.add("Chip Serial: 0x$serialHex")
                     if (msmHwId.isNotBlank()) details.add("MSM HW_ID: 0x$msmHwId")
+                    // Switch back to Image Transfer mode so Firehose upload can follow without re-plugging
+                    val swBack = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN).apply {
+                        putInt(0x0C) // SAHARA_CMD_SWITCH_MODE
+                        putInt(12)
+                        putInt(0x00) // SAHARA_MODE_IMAGE_TX_PENDING
+                    }
+                    runCatching { binding.connection.bulkTransfer(binding.epOut, swBack.array(), 12, 1200) }
                 }
             }
         } else {

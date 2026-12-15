@@ -1,5 +1,7 @@
 package com.otgflashtool.app.i18n
 
+import java.util.concurrent.ConcurrentHashMap
+
 data class RtStrings(
     val rootOptInTitle: String,
     val rootOptInDesc: String,
@@ -52,7 +54,10 @@ data class RtStrings(
     val cancelBtn: String
 )
 
-fun rtStringsFor(lang: AppLanguage): RtStrings = when (lang) {
+private val rtStringsCache = ConcurrentHashMap<AppLanguage, RtStrings>()
+
+fun rtStringsFor(lang: AppLanguage): RtStrings = rtStringsCache.getOrPut(lang) {
+    when (lang) {
     AppLanguage.FA -> RtStrings(
         rootOptInTitle = "دسترسی اختیاری روت (Root Opt-In)",
         rootOptInDesc = "در شروع برنامه هیچ درخواست روتی ارسال نمی‌شود؛ فقط در صورت نیاز اختیاری فعال کنید.",
@@ -73,15 +78,15 @@ fun rtStringsFor(lang: AppLanguage): RtStrings = when (lang) {
         shizukuDownloadBtn = "دانلود / باز کردن Shizuku",
         shizukuShellLabel = "دستور Shell از طریق Shizuku",
         shizukuRunShellBtn = "اجرای دستور در Shizuku",
-        subTabQueue = "صف چندگانه",
+        subTabQueue = "صف چندگانه (Flashify)",
         subTabTerminal = "ترمینال (Termux)",
         subTabHybridRecovery = "ریکاوری تلفیقی",
-        subTabProSuite = "کیت پرو (Knox/EDL)",
+        subTabProSuite = "کیت پرو روت (Knox/IMEI/su)",
         subTabRecRom = "ریکاوری و رام",
         subTabHuaweiBoxes = "همه برندها + باکس‌ها",
         subTabPeerLink = "اتصال دو برنامه (Peer)",
         subTabMonitorParsers = "مانیتور OTG و پارسِرها",
-        subTabStockRestore = "استوک و Unroot",
+        subTabStockRestore = "استوک، پچ AP و Unroot",
         queueTitle = "فلش چندگانه مثل Flashify + فلش ZIP روی گوشی دوم (OTG)",
         queueDesc = "چندین فایل .zip (رام، GApps، Magisk، کرنل) و .img (boot, recovery, init_boot, vendor_boot) را هم‌زمان انتخاب و ترتیب‌بندی کنید.",
         thisPhoneRootBtn = "این گوشی (Root/Sui)",
@@ -129,10 +134,10 @@ fun rtStringsFor(lang: AppLanguage): RtStrings = when (lang) {
         shizukuDownloadBtn = "تحميل / فتح Shizuku",
         shizukuShellLabel = "أمر Shell عبر Shizuku",
         shizukuRunShellBtn = "تنفيذ في Shizuku",
-        subTabQueue = "طابور متعدد",
+        subTabQueue = "طابور متعدد (Flashify)",
         subTabTerminal = "الطرفية (Termux)",
         subTabHybridRecovery = "الريكفري الموحد",
-        subTabProSuite = "مجموعة برو (Knox/EDL)",
+        subTabProSuite = "مجموعة برو الروت (Knox/IMEI)",
         subTabRecRom = "الريكفري والروم",
         subTabHuaweiBoxes = "كل الماركات والبوكسات",
         subTabPeerLink = "ربط تطبيقين (Peer)",
@@ -180,15 +185,15 @@ fun rtStringsFor(lang: AppLanguage): RtStrings = when (lang) {
         shizukuDownloadBtn = "Get / Open Shizuku",
         shizukuShellLabel = "Shizuku Shell Command",
         shizukuRunShellBtn = "Run via Shizuku",
-        subTabQueue = "Multi-Queue",
+        subTabQueue = "Multi-Queue (Flashify)",
         subTabTerminal = "Terminal (Termux)",
         subTabHybridRecovery = "Hybrid Recovery",
-        subTabProSuite = "Pro Suite (Knox/EDL)",
+        subTabProSuite = "Root Pro Kit (Knox/IMEI/su)",
         subTabRecRom = "Recovery & ROM",
         subTabHuaweiBoxes = "All Brands & Tools",
         subTabPeerLink = "App-to-App Peer Link",
         subTabMonitorParsers = "OTG Monitor & Parsers",
-        subTabStockRestore = "Stock & Unroot",
+        subTabStockRestore = "Stock, Patched AP & Unroot",
         queueTitle = "Multi-File Flash Queue (Flashify Root + Target OTG)",
         queueDesc = "Select multiple .zip (ROM + GApps + Magisk) and .img files at once, reorder, backup & flash in sequence.",
         thisPhoneRootBtn = "This Phone (Root/Sui)",
@@ -211,4 +216,5 @@ fun rtStringsFor(lang: AppLanguage): RtStrings = when (lang) {
         confirmHostFlashBtn = "Start Root Flash",
         cancelBtn = "Cancel"
     )
+    }
 }

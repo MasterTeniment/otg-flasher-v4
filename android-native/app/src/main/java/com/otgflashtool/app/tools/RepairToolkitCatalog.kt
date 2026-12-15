@@ -15,11 +15,17 @@ enum class RepairToolCategory(val labelFa: String, val labelEn: String) {
 
 enum class InAppBridgeAction {
     OPEN_DOWNLOAD_MODE,
+    OPEN_MULTI_BRAND_FLASH,
+    OPEN_HUAWEI_MODULE,
+    OPEN_CHIPSET_UNBRICK,
+    OPEN_RECOVERY_ROM_FINDER,
+    OPEN_PAYLOAD_PARSERS,
     OPEN_ADB_FASTBOOT,
     OPEN_SAM_CSC,
-    OPEN_HUAWEI_MODULE,
-    OPEN_ROOT_QUEUE,
-    OPEN_RECOVERY_ROM_FINDER
+    OPEN_OTG_MONITOR,
+    OPEN_SPLIT_DEBLOAT_DIAG,
+    OPEN_PEER_LINK,
+    OPEN_ROOT_QUEUE
 }
 
 data class RepairToolEntry(
@@ -120,9 +126,9 @@ object RepairToolkitCatalog {
             supportedScope = "Qualcomm QcFire · MTK · Samsung · Xiaomi · Unisoc",
             descFa = "شامل ماژول‌های معروف QcFire (کوالکام)، MTK، Samsung و Huawei؛ با تشخیص خودکار درگاه 9008 و Preloader.",
             descEn = "QcFire, MTK, Samsung & Huawei multi-module service dongle.",
-            bridgeAction = InAppBridgeAction.OPEN_ADB_FASTBOOT,
-            bridgeLabelFa = "بررسی درگاه EDL / Fastboot روی OTG",
-            bridgeLabelEn = "Inspect EDL / Fastboot on OTG",
+            bridgeAction = InAppBridgeAction.OPEN_CHIPSET_UNBRICK,
+            bridgeLabelFa = "ورود به بخش آنبریک EDL 9008 / MTK",
+            bridgeLabelEn = "Open EDL / MTK Unbrick",
             officialUrl = "https://www.ultimatemultitool.com/"
         ),
         RepairToolEntry(
@@ -148,9 +154,9 @@ object RepairToolkitCatalog {
             supportedScope = "MediaTek · Xiaomi · Motorola · Unisoc",
             descFa = "بسیار قوی روی چیپست‌های MediaTek جدید و سرویس بوت‌لودر؛ سازگار با دستگاه‌های MTK.",
             descEn = "Powerful modern MediaTek & Unisoc servicing suite.",
-            bridgeAction = InAppBridgeAction.OPEN_RECOVERY_ROM_FINDER,
-            bridgeLabelFa = "مشاهده ریکاوری و رام سازگار MTK",
-            bridgeLabelEn = "Find Compatible Recovery & ROM",
+            bridgeAction = InAppBridgeAction.OPEN_CHIPSET_UNBRICK,
+            bridgeLabelFa = "ورود به موتور MTK BROM / Scatter",
+            bridgeLabelEn = "Open MTK BROM / Scatter",
             officialUrl = "https://pandorabox.org/"
         ),
         RepairToolEntry(
@@ -162,9 +168,9 @@ object RepairToolkitCatalog {
             supportedScope = "MediaTek · Qualcomm · Spreadtrum/Unisoc",
             descFa = "استاندارد صنعتی تعمیرکاران برای گوشی‌های چیپست مدیاتک، کوالکام و اسپردتروم (MTK / QLM / SPD).",
             descEn = "Industry standard dongle for MTK, Qualcomm & Unisoc firmware/NVRAM.",
-            bridgeAction = null,
-            bridgeLabelFa = "",
-            bridgeLabelEn = "",
+            bridgeAction = InAppBridgeAction.OPEN_CHIPSET_UNBRICK,
+            bridgeLabelFa = "باز کردن ابزار EDL / MTK و پارسِر",
+            bridgeLabelEn = "Open EDL / MTK Unbrick",
             officialUrl = "https://www.infinity-box.com/"
         ),
         RepairToolEntry(
@@ -174,8 +180,8 @@ object RepairToolkitCatalog {
             licenseNoteFa = "لایسنس / کردیت",
             licenseNoteEn = "Paid License / Credits",
             supportedScope = "Huawei · Honor · HiSilicon Kirin",
-            descFa = "مرجع تخصصی خواندن اطلاعات بوت‌لودر، کد آنلاک، وضعیت Vendor/Country و سرویس دستگاه‌های Huawei و Honor. دستورات رایگان Fastboot OEM هواوی داخل تب روت همین برنامه اضافه شده است.",
-            descEn = "Dedicated Huawei/Honor bootloader, vendorcountry & service suite — free OTG Huawei Fastboot & UPDATE.APP tools are built directly into OTG FlashTool.",
+            descFa = "مرجع تخصصی خواندن اطلاعات بوت‌لودر، کد آنلاک، وضعیت Vendor/Country و سرویس دستگاه‌های Huawei و Honor. دستورات رایگان Fastboot OEM هواوی در تب «فلش ← سایر برندها و هواوی» قرار دارد.",
+            descEn = "Dedicated Huawei/Honor bootloader, vendorcountry & service suite — free OTG Huawei Fastboot & UPDATE.APP tools live under Flash -> Brands & Huawei.",
             bridgeAction = InAppBridgeAction.OPEN_HUAWEI_MODULE,
             bridgeLabelFa = "باز کردن ماژول Huawei / Honor",
             bridgeLabelEn = "Open Huawei / Honor Module",
@@ -306,10 +312,10 @@ object RepairToolkitCatalog {
             licenseNoteFa = "رایگان — تعبیه‌شده داخل همین برنامه",
             licenseNoteEn = "Free — Built Directly Into OTG FlashTool",
             supportedScope = "Pixel · Motorola · OnePlus · Realme · Vivo · Nothing · Sony · Nokia · ASUS · HTC · ZTE · Infinix/Tecno",
-            descFa = "موتور یکپارچه فلش چندبرندی همین اپلیکیشن در بخش «همه برندها + باکس‌ها»: تحلیل و فلش جریانی Motorola flashfile.xml، Google Pixel Factory ZIP، فرمان‌های OEM unlock (Moto/HTC/Sony/OnePlus/Vivo) و خواندن تمام متغیرهای Fastboot.",
-            descEn = "Built-in multi-brand engine in the All Brands & Tools tab: parses & flashes Motorola flashfile.xml, Pixel Factory ZIP, OEM unlock commands (Moto/HTC/Sony/OnePlus/Vivo) & full getvar:all.",
-            bridgeAction = InAppBridgeAction.OPEN_HUAWEI_MODULE,
-            bridgeLabelFa = "باز کردن بخش فلش همه برندها",
+            descFa = "موتور یکپارچه فلش چندبرندی همین اپلیکیشن در تب «فلش ← سایر برندها و هواوی»: تحلیل و فلش جریانی Motorola flashfile.xml، Google Pixel Factory ZIP، فرمان‌های OEM unlock و خواندن تمام متغیرهای Fastboot.",
+            descEn = "Built-in multi-brand engine under Flash -> Brands & Huawei: parses & flashes Motorola flashfile.xml, Pixel Factory ZIP, OEM unlock commands & full getvar:all.",
+            bridgeAction = InAppBridgeAction.OPEN_MULTI_BRAND_FLASH,
+            bridgeLabelFa = "باز کردن فلش سایر برندها",
             bridgeLabelEn = "Open Multi-Brand Flasher",
             officialUrl = "https://developer.android.com/tools/releases/platform-tools"
         ),
@@ -320,9 +326,9 @@ object RepairToolkitCatalog {
             licenseNoteFa = "رایگان / سرویس آنبریک برندها",
             licenseNoteEn = "Free Brand Rescue & Unbrick",
             supportedScope = "Motorola · Lenovo · OnePlus · OPPO · Realme",
-            descFa = "ابزار رسمی دانلود و فلش موتورولا/لنوو (پشتیبانی کامل از flashfile.xml داخل OTG FlashTool) + ابزار آنبریک EDL شرکت‌های BBK (OPPO/Realme/OnePlus).",
-            descEn = "Official Motorola/Lenovo rescue suite (flashfile.xml is natively flashable in OTG FlashTool) + BBK EDL rescue suite for OnePlus/OPPO/Realme.",
-            bridgeAction = InAppBridgeAction.OPEN_HUAWEI_MODULE,
+            descFa = "ابزار رسمی دانلود و فلش موتورولا/لنوو (پشتیبانی کامل از flashfile.xml در تب فلش) + ابزار آنبریک EDL شرکت‌های BBK (OPPO/Realme/OnePlus).",
+            descEn = "Official Motorola/Lenovo rescue suite (flashfile.xml natively flashable under Flash -> Brands & Huawei) + BBK EDL rescue.",
+            bridgeAction = InAppBridgeAction.OPEN_MULTI_BRAND_FLASH,
             bridgeLabelFa = "فلش Motorola XML / OnePlus / OPPO",
             bridgeLabelEn = "Flash Moto XML / OnePlus / OPPO",
             officialUrl = "https://en-us.support.motorola.com/app/softwarefix"
@@ -334,11 +340,11 @@ object RepairToolkitCatalog {
             licenseNoteFa = "رایگان (سرویس همه برندها)",
             licenseNoteEn = "Free OEM Brand Suites",
             supportedScope = "Sony · LG · Nokia HMD · Infinix · Tecno · itel · ASUS ROG · HTC · ZTE RedMagic",
-            descFa = "مجموعه ابزارهای بازیابی سازندگان سونی (S1/Fastboot)، ال‌جی (LAF 0x1004)، نوکیا/HMD، اینفینیکس/تکنو/آیتل، ایسوس راگ، HTC و نوبیا رد‌مجیک. تمام پورت‌های OTG این برندها در OTG FlashTool شناسایی می‌شوند.",
-            descEn = "OEM suites for Sony Xperia (S1/Fastboot), LG (LAF), Nokia HMD, Infinix/Tecno/itel, ASUS ROG, HTC & ZTE RedMagic — OTG port detection built directly into OTG FlashTool.",
-            bridgeAction = InAppBridgeAction.OPEN_ADB_FASTBOOT,
-            bridgeLabelFa = "اتصال Fastboot / پورت OTG",
-            bridgeLabelEn = "Open OTG Fastboot",
+            descFa = "مجموعه ابزارهای بازیابی سازندگان سونی (S1/Fastboot)، ال‌جی (LAF 0x1004)، نوکیا/HMD، اینفینیکس/تکنو/آیتل، ایسوس راگ، HTC و نوبیا رد‌مجیک. تمام پورت‌های OTG این برندها در تب فلش شناسایی می‌شوند.",
+            descEn = "OEM suites for Sony Xperia (S1/Fastboot), LG (LAF), Nokia HMD, Infinix/Tecno/itel, ASUS ROG, HTC & ZTE RedMagic — OTG port detection built into Flash -> Brands & Huawei.",
+            bridgeAction = InAppBridgeAction.OPEN_MULTI_BRAND_FLASH,
+            bridgeLabelFa = "ورود به بخش فلش چندبرندی",
+            bridgeLabelEn = "Open Multi-Brand Flasher",
             officialUrl = "https://developer.sony.com/open-source/aosp-on-xperia-open-devices/get-started/flash-tool"
         ),
         RepairToolEntry(
@@ -348,11 +354,11 @@ object RepairToolkitCatalog {
             licenseNoteFa = "رایگان (نیاز به درایور چیپست)",
             licenseNoteEn = "Free Chipset Tools",
             supportedScope = "MediaTek Preloader/BROM · Qualcomm EDL 9008",
-            descFa = "ابزارهای سطح پایین فلش بردهای MediaTek و Qualcomm؛ OTG FlashTool درگاه 0x05C6:0x9008 (EDL) و 0x0E8D (MTK BROM) را خودکار شناسایی کرده و دستور oem edl / reboot-edl را در Fastboot و ADB ارسال می‌کند.",
-            descEn = "Low-level chipset flashers; OTG FlashTool auto-detects Qualcomm 9008 & MTK Preloader over OTG and triggers EDL via ADB/Fastboot.",
-            bridgeAction = InAppBridgeAction.OPEN_ADB_FASTBOOT,
-            bridgeLabelFa = "ارسال دستور ورود به EDL 9008",
-            bridgeLabelEn = "Enter EDL (9008)",
+            descFa = "ابزارهای سطح پایین فلش بردهای MediaTek و Qualcomm؛ OTG FlashTool درگاه 0x05C6:0x9008 (EDL) و 0x0E8D (MTK BROM) را خودکار شناسایی کرده و پروگرامر Firehose یا Scatter را در تب «فلش ← آنبریک EDL / MTK» اجرا می‌کند.",
+            descEn = "Low-level chipset flashers; OTG FlashTool auto-detects Qualcomm 9008 & MTK Preloader over OTG inside Flash -> EDL / MTK Unbrick.",
+            bridgeAction = InAppBridgeAction.OPEN_CHIPSET_UNBRICK,
+            bridgeLabelFa = "ورود به بخش آنبریک EDL / MTK",
+            bridgeLabelEn = "Open EDL / MTK Unbrick",
             officialUrl = "https://spflashtool.com/"
         ),
         RepairToolEntry(
@@ -362,11 +368,11 @@ object RepairToolkitCatalog {
             licenseNoteFa = "رایگان (چیپست‌های متفرقه)",
             licenseNoteEn = "Free Embedded / SoC Flashers",
             supportedScope = "UNISOC/Spreadtrum · Allwinner · Rockchip · Amlogic",
-            descFa = "ابزارهای تخصصی فلش تبلت‌ها و گوشی‌های مبتنی بر UNISOC/SPD، Allwinner، Rockchip و اندروید تی‌وی‌باکس‌های Amlogic.",
-            descEn = "Specialized firmware flashers for UNISOC/SPD, Allwinner, Rockchip & Amlogic TV boxes.",
-            bridgeAction = null,
-            bridgeLabelFa = "",
-            bridgeLabelEn = "",
+            descFa = "ابزارهای تخصصی فلش تبلت‌ها و گوشی‌های مبتنی بر UNISOC/SPD (.pac قابل تحلیل و استخراج داخل تب فلش ← Payload و پارسِرها)، Allwinner و Rockchip.",
+            descEn = "Specialized firmware flashers for UNISOC/SPD (.pac files inspectable & extractable in Flash -> Payload & Parsers), Allwinner & Rockchip.",
+            bridgeAction = InAppBridgeAction.OPEN_PAYLOAD_PARSERS,
+            bridgeLabelFa = "باز کردن تحلیل‌گر .pac / .ftf",
+            bridgeLabelEn = "Open .pac / .ftf Parser",
             officialUrl = "https://spdflashtool.com/"
         ),
 

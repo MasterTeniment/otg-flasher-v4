@@ -14,6 +14,8 @@ import android.hardware.usb.UsbManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.provider.OpenableColumns
 import android.view.WindowManager
 import androidx.activity.ComponentActivity
@@ -21,6 +23,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -39,6 +42,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -97,6 +102,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
@@ -108,6 +114,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
@@ -186,6 +193,8 @@ import com.otgflashtool.app.tools.PeerLinkEngine
 import com.otgflashtool.app.tools.PeerReceivedFile
 import com.otgflashtool.app.tools.PeerRemoteRebootTarget
 import com.otgflashtool.app.tools.RawProgramStep
+import com.otgflashtool.app.tools.RepairToolCategory
+import com.otgflashtool.app.tools.RepairToolkitCatalog
 import com.otgflashtool.app.tools.StockPackageInspectSummary
 import com.otgflashtool.app.tools.StockRestoreAndPatchEngine
 import com.otgflashtool.app.tools.TerminalEmulatorEngine
@@ -196,9 +205,27 @@ import com.otgflashtool.app.tools.TerminalSessionState
 import com.otgflashtool.app.tools.TerminalTransportMode
 import com.otgflashtool.app.tools.UnisocPacEntry
 import com.otgflashtool.app.tools.VitalBackupSummary
+import com.otgflashtool.app.ui.AntiImeiVitalBackupCard
 import com.otgflashtool.app.ui.BeginnerZeroToHundredSection
+import com.otgflashtool.app.ui.BootloopAnalyzerCard
+import com.otgflashtool.app.ui.ChipsetUnbrickCard
+import com.otgflashtool.app.ui.FirmwareParsersAndChecksumsCard
+import com.otgflashtool.app.ui.HuaweiServiceCard
+import com.otgflashtool.app.ui.KeepAliveInlineSwitch
+import com.otgflashtool.app.ui.KnoxSpooferCard
+import com.otgflashtool.app.ui.MultiBrandFlasherCard
+import com.otgflashtool.app.ui.OtgLiveMonitorAndEcosystemSection
+import com.otgflashtool.app.ui.PayloadDumperCard
+import com.otgflashtool.app.ui.PeerLinkSection
+import com.otgflashtool.app.ui.ProTargetScopeCard
+import com.otgflashtool.app.ui.RecoveryAndRomFinderSection
 import com.otgflashtool.app.ui.RootAndToolkitTab
+import com.otgflashtool.app.ui.ShopDiagnosticsCard
+import com.otgflashtool.app.ui.SplitApkAndDebloaterCard
 import com.otgflashtool.app.ui.StockSlotSummary
+import com.otgflashtool.app.ui.SubSectionButton
+import com.otgflashtool.app.ui.TerminalEmulatorSection
+import com.otgflashtool.app.ui.repairBoxesDirectoryItems
 import com.otgflashtool.app.usb.DetectedProtocol
 import com.otgflashtool.app.usb.NativeUsbCore
 import com.otgflashtool.app.usb.UsbBinding
@@ -219,7 +246,11 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.CancellationException
+import java.util.concurrent.ConcurrentLinkedQueue
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
+import java.util.concurrent.atomic.AtomicLong
 
 private const val ACTION_USB_PERMISSION = "com.otgflashtool.app.USB_PERMISSION"
 private const val PREFS_NAME = "otg_flashtool_prefs"
@@ -240,7 +271,19 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.2.0"
+private const val APP_VERSION_LABEL = "v4.3.1"
+
+private data class LogLineItem(
+    val id: Long,
+    val text: String
+)
+
+private data class AttachedUsbSummary(
+    val device: UsbDevice,
+    val description: String,
+    val protocol: DetectedProtocol,
+    val driverLabel: String
+)
 
 data class PickedFile(
     val uri: Uri,
@@ -264,8 +307,14 @@ private val FIRMWARE_SLOTS = listOf(
 
 class MainActivity : ComponentActivity() {
     private var usbManager: UsbManager? = null
-    private val logs = mutableStateListOf<String>()
+    private val logs = mutableStateListOf<LogLineItem>()
+    private val logSeq = AtomicLong(0L)
+    private val pendingLogs = ConcurrentLinkedQueue<LogLineItem>()
+    private val logFlushScheduled = AtomicBoolean(false)
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val bgIoExecutor = Executors.newSingleThreadExecutor()
     private val attachedDevices = mutableStateListOf<UsbDevice>()
+    private val attachedDeviceSummaries = mutableStateListOf<AttachedUsbSummary>()
     private var activeBinding by mutableStateOf<UsbBinding?>(null)
     private var activeAdb by mutableStateOf<AdbProtocol?>(null)
     private var activeDownloadMode by mutableStateOf<DownloadModeProtocol?>(null)
@@ -300,6 +349,10 @@ class MainActivity : ComponentActivity() {
     private var showWirelessPanel by mutableStateOf(false)
     private val multiTargetStatuses = mutableStateMapOf<String, String>()
     private var adbModeState by mutableStateOf("")
+    private var selectedTab by mutableIntStateOf(0)
+    private var flashSubTab by mutableIntStateOf(0)
+    private var adbToolsSubTab by mutableIntStateOf(0)
+    private var rootToolkitSubTab by mutableIntStateOf(0)
     private var autoCheckUpdates by mutableStateOf(true)
     private var updateCheckResult by mutableStateOf<UpdateCheckResult?>(null)
     private var updateCheckError by mutableStateOf<String?>(null)
@@ -516,8 +569,9 @@ class MainActivity : ComponentActivity() {
             addLog("⚠️ گزارش خطای اجرای قبلی بازیابی شد (در پنجره بازیابی قابل کپی و ارسال است).")
         }
         addLog("OTG FlashTool $APP_VERSION_LABEL ready (USB Host API · SAF · ForegroundService · Loke v2/v3 · ADB/Fastboot).")
-        DeviceSpecsCollector.collectHostSpecs(this, hasUsbHostFeature).forEach { specLine ->
-            addLog("Spec | $specLine")
+        bgIoExecutor.execute {
+            val specs = DeviceSpecsCollector.collectHostSpecs(applicationContext, hasUsbHostFeature)
+            specs.forEach { specLine -> addLog("Spec | $specLine") }
         }
         refreshUsbDevices()
 
@@ -564,11 +618,18 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         refreshUsbDevices()
-        shizukuStatusState = ShizukuEngine.readPassiveStatus(this)
+        bgIoExecutor.execute {
+            val status = ShizukuEngine.readPassiveStatus(applicationContext)
+            mainHandler.post {
+                if (!isDestroyed) shizukuStatusState = status
+            }
+        }
     }
 
     override fun onDestroy() {
         super.onDestroy()
+        mainHandler.removeCallbacksAndMessages(null)
+        runCatching { bgIoExecutor.shutdownNow() }
         runCatching { peerLinkServerRef?.stop() }
         peerLinkServerRef = null
         ShizukuEngine.releaseListeners()
@@ -788,10 +849,8 @@ class MainActivity : ComponentActivity() {
     }.trimEnd()
 
     private fun buildDiagnosticReport(userNote: String): String {
-        val attachedSummary = attachedDevices.map { dev ->
-            val proto = NativeUsbCore.detectProtocol(dev)
-            val driver = NativeUsbCore.describeDriver(dev)
-            "${NativeUsbCore.describeDevice(dev)} [$proto · ${driver.driverLabel}]"
+        val attachedSummary = attachedDeviceSummaries.map { item ->
+            "${item.description} [${item.protocol} · ${item.driverLabel}]"
         }
         return BugReportBuilder.buildReport(
             appVersion = APP_VERSION_LABEL,
@@ -799,7 +858,7 @@ class MainActivity : ComponentActivity() {
             targetSpecs = collectTargetSpecs(),
             attachedSummary = attachedSummary,
             userNote = userNote,
-            logs = logs.toList(),
+            logs = logs.map { it.text },
             lastCrashTrace = lastCrashTraceState.orEmpty()
         )
     }
@@ -837,34 +896,71 @@ class MainActivity : ComponentActivity() {
         }.getOrNull()
     }
 
+    private val drainLogsRunnable = Runnable {
+        logFlushScheduled.set(false)
+        if (isDestroyed) {
+            pendingLogs.clear()
+            return@Runnable
+        }
+        val batch = ArrayList<LogLineItem>()
+        while (true) {
+            val next = pendingLogs.poll() ?: break
+            batch.add(next)
+        }
+        if (batch.isNotEmpty()) {
+            batch.reverse()
+            logs.addAll(0, batch)
+            if (logs.size > 350) {
+                logs.removeRange(350, logs.size)
+            }
+        }
+        if (!pendingLogs.isEmpty() && logFlushScheduled.compareAndSet(false, true)) {
+            mainHandler.postDelayed(this.drainLogsRunnable, 32L)
+        }
+    }
+
     private fun addLog(message: String) {
         val ts = formatTimestamp()
-        runOnUiThread {
-            if (isDestroyed) return@runOnUiThread
-            logs.add(0, "[$ts] $message")
-            if (logs.size > 350) {
-                logs.removeAt(logs.lastIndex)
-            }
+        pendingLogs.offer(LogLineItem(id = logSeq.incrementAndGet(), text = "[$ts] $message"))
+        if (logFlushScheduled.compareAndSet(false, true)) {
+            mainHandler.postDelayed(drainLogsRunnable, 32L)
         }
     }
 
     private fun refreshUsbDevices() {
-        val list = NativeUsbCore.listAttachedDevices(usbManager)
-        val ui = strings()
-        runOnUiThread {
-            if (isDestroyed) return@runOnUiThread
-            attachedDevices.clear()
-            attachedDevices.addAll(list)
-            val hasActive = activeBinding != null || activeDownloadMode != null || activeAdb != null
-            if (list.isEmpty() && !hasActive) {
-                statusMessage = if (hasUsbHostFeature && usbManager != null) ui.usbNoDevice else ui.usbNoHostWarning
-            } else if (!hasActive) {
-                val allStorage = list.all { NativeUsbCore.detectProtocol(it) == DetectedProtocol.USB_MASS_STORAGE }
-                if (allStorage) {
-                    isStatusError = false
-                    statusMessage = ui.usbMassStorageStatus(NativeUsbCore.describeDevice(list.first()))
-                } else {
-                    statusMessage = ui.usbDevicesFound(list.size)
+        val mgr = usbManager
+        val hasHost = hasUsbHostFeature
+        bgIoExecutor.execute {
+            val list = NativeUsbCore.listAttachedDevices(mgr)
+            val summaries = list.map { dev ->
+                val proto = NativeUsbCore.detectProtocol(dev)
+                val driver = NativeUsbCore.describeDriver(dev)
+                val desc = NativeUsbCore.describeDevice(dev)
+                AttachedUsbSummary(
+                    device = dev,
+                    description = desc,
+                    protocol = proto,
+                    driverLabel = driver.driverLabel
+                )
+            }
+            mainHandler.post {
+                if (isDestroyed) return@post
+                val ui = strings()
+                attachedDevices.clear()
+                attachedDevices.addAll(list)
+                attachedDeviceSummaries.clear()
+                attachedDeviceSummaries.addAll(summaries)
+                val hasActive = activeBinding != null || activeDownloadMode != null || activeAdb != null
+                if (summaries.isEmpty() && !hasActive) {
+                    statusMessage = if (hasHost && mgr != null) ui.usbNoDevice else ui.usbNoHostWarning
+                } else if (!hasActive) {
+                    val allStorage = summaries.all { it.protocol == DetectedProtocol.USB_MASS_STORAGE }
+                    if (allStorage) {
+                        isStatusError = false
+                        statusMessage = ui.usbMassStorageStatus(summaries.first().description)
+                    } else {
+                        statusMessage = ui.usbDevicesFound(summaries.size)
+                    }
                 }
             }
         }
@@ -923,7 +1019,7 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun disconnectActive(asyncClose: Boolean = false) {
+    private fun disconnectActive(asyncClose: Boolean = true) {
         usbConnectEpoch.incrementAndGet()
         isConnectingUsb = false
         connectingDeviceId = -1
@@ -1179,6 +1275,8 @@ class MainActivity : ComponentActivity() {
                                 activeBinding = binding
                                 activeDownloadMode = downloader
                                 pitEntries = emptyList()
+                                flashSubTab = 0
+                                if (selectedTab == 2) selectedTab = 0
                                 statusMessage = "Download Mode آماده (Added!) — ${NativeUsbCore.describeDevice(device)}"
                             } else {
                                 Thread { runCatching { binding.close() } }.start()
@@ -1269,6 +1367,7 @@ class MainActivity : ComponentActivity() {
                                 activeBinding = binding
                                 activeFastboot = fb
                                 fastbootInfo = info
+                                if (selectedTab == 0) flashSubTab = 1
                                 statusMessage = "Fastboot — ${prod.ifBlank { NativeUsbCore.describeDevice(device) }}"
                             } else {
                                 Thread { runCatching { binding.close() } }.start()
@@ -1287,11 +1386,17 @@ class MainActivity : ComponentActivity() {
                             return@Thread
                         }
                         promoted = true
+                        val targetFlashSub = when (binding.protocol) {
+                            DetectedProtocol.EDL_9008, DetectedProtocol.MTK_BROM -> 2
+                            else -> 1
+                        }
                         runOnUiThread {
                             if (usbConnectEpoch.get() == epoch) {
                                 activeBinding = binding
                                 lowLevelProbeResult = probe
                                 isStatusError = false
+                                selectedTab = 0
+                                flashSubTab = targetFlashSub
                                 statusMessage = "${probe.headline} — ${probe.chipName}"
                             } else {
                                 Thread { runCatching { binding.close() } }.start()
@@ -1319,12 +1424,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
             } finally {
-                if (usbConnectEpoch.get() == epoch) {
-                    isConnectingUsb = false
-                    connectingDeviceId = -1
-                }
                 runOnUiThread {
                     if (usbConnectEpoch.get() == epoch) {
+                        isConnectingUsb = false
+                        connectingDeviceId = -1
                         isBusy = false
                         progressFraction = 0f
                         progressLabel = ""
@@ -1371,7 +1474,6 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun OtgFlashToolApp(s: UiStrings) {
         val scope = rememberCoroutineScope()
-        var selectedTab by remember { mutableIntStateOf(0) }
 
         val slotFiles = remember { mutableStateMapOf<String, PickedFile>() }
         var pickingSlotKey by remember { mutableStateOf("AP") }
@@ -1410,14 +1512,28 @@ class MainActivity : ComponentActivity() {
         var queueWipeCacheAfterZips by remember { mutableStateOf(true) }
         var queuePostReboot by remember { mutableStateOf(PostQueueRebootAction.NONE) }
 
-        val hostSpecProfile = remember { CustomRomRecoveryEngine.detectHostProfile(this@MainActivity) }
+        var hostSpecProfile by remember {
+            mutableStateOf(
+                DeviceSpecProfile(
+                    source = com.otgflashtool.app.tools.DeviceProfileSource.HOST,
+                    brand = Build.MANUFACTURER.orEmpty().trim().ifBlank { Build.BRAND.orEmpty() },
+                    model = Build.MODEL.orEmpty().trim(),
+                    codename = Build.DEVICE.orEmpty().trim(),
+                    socOrBoard = listOf(Build.HARDWARE, Build.BOARD).filter { it.isNotBlank() }.distinct().joinToString(" / "),
+                    is64Bit = Build.SUPPORTED_ABIS.any { it.contains("64") },
+                    ramGb = 4f,
+                    androidSdk = Build.VERSION.SDK_INT,
+                    isAb = Build.VERSION.SDK_INT >= 29,
+                    trebleSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.O,
+                    partitionLayoutHint = "Detecting..."
+                )
+            )
+        }
         var onlineCheckResult by remember { mutableStateOf<OnlineAvailabilityResult?>(null) }
         var isCheckingOnlineAvail by remember { mutableStateOf(false) }
         var libraryArtifacts by remember { mutableStateOf<List<DownloadableArtifact>>(emptyList()) }
         var isFetchingLibrary by remember { mutableStateOf(false) }
-        var downloadedLibraryItems by remember {
-            mutableStateOf(FirmwareLibraryEngine.loadDownloadedItems(this@MainActivity))
-        }
+        var downloadedLibraryItems by remember { mutableStateOf<List<DownloadedLibraryItem>>(emptyList()) }
 
         var huaweiFbInfo by remember { mutableStateOf<HuaweiFastbootDeviceInfo?>(null) }
         var huaweiUpdateUri by remember { mutableStateOf<Uri?>(null) }
@@ -1438,15 +1554,14 @@ class MainActivity : ComponentActivity() {
         }
 
         // Terminal Emulator + Unified Hybrid Custom Recovery states
-        var rootToolkitSubTab by remember { mutableIntStateOf(0) }
         val terminalSessions = remember {
             mutableStateListOf(
                 TerminalSessionState(
                     id = "sess_1",
                     title = "Term 1",
                     mode = TerminalTransportMode.HOST_SHELL,
-                    cwd = TerminalEmulatorEngine.defaultCwd(this@MainActivity),
-                    lines = TerminalEmulatorEngine.initialBannerLines(this@MainActivity, currentLanguage.isRtl)
+                    cwd = filesDir.absolutePath,
+                    lines = listOf(TerminalLine("OTG FlashTool Shell ready.", TerminalLineKind.INFO))
                 )
             )
         }
@@ -1475,7 +1590,7 @@ class MainActivity : ComponentActivity() {
         var hybridMagiskModules by remember { mutableStateOf<List<MagiskModuleEntry>>(emptyList()) }
 
         // Terminal Persistent Macros + Pro Repair Suite states
-        var terminalMacros by remember { mutableStateOf(DiagnosticsAndMacrosEngine.loadMacros(this@MainActivity)) }
+        var terminalMacros by remember { mutableStateOf<List<TerminalMacro>>(emptyList()) }
         var proTargetOtg by remember { mutableStateOf(true) }
         var knoxReport by remember { mutableStateOf<KnoxDiagnosticReport?>(null) }
         var payloadUri by remember { mutableStateOf<Uri?>(null) }
@@ -1493,7 +1608,7 @@ class MainActivity : ComponentActivity() {
         var peerOperationMode by remember { mutableStateOf(AppOperationMode.STANDALONE) }
         var peerListenerActive by remember { mutableStateOf(false) }
         var peerListenerPin by remember { mutableStateOf(PeerLinkEngine.generateDefaultPin()) }
-        var peerLocalIpList by remember { mutableStateOf(PeerLinkEngine.getLocalIpv4Addresses()) }
+        var peerLocalIpList by remember { mutableStateOf<List<String>>(emptyList()) }
         var peerAllowRemoteControl by remember { mutableStateOf(false) }
         val peerReceivedFiles = remember { mutableStateListOf<PeerReceivedFile>() }
         var peerDiscoveredPeers by remember { mutableStateOf<List<DiscoveredPeer>>(emptyList()) }
@@ -1625,7 +1740,33 @@ class MainActivity : ComponentActivity() {
             }
         }
 
+        LaunchedEffect(Unit) {
+            val isRtlNow = currentLanguage.isRtl
+            val initResult = withContext(Dispatchers.IO) {
+                val prof = CustomRomRecoveryEngine.detectHostProfile(this@MainActivity)
+                val libItems = FirmwareLibraryEngine.loadDownloadedItems(this@MainActivity)
+                val macros = DiagnosticsAndMacrosEngine.loadMacros(this@MainActivity)
+                val ips = PeerLinkEngine.getLocalIpv4Addresses()
+                val cwd = TerminalEmulatorEngine.defaultCwd(this@MainActivity)
+                val banner = TerminalEmulatorEngine.initialBannerLines(this@MainActivity, isRtlNow)
+                Triple(prof, libItems, Triple(macros, ips, cwd to banner))
+            }
+            hostSpecProfile = initResult.first
+            downloadedLibraryItems = initResult.second
+            terminalMacros = initResult.third.first
+            peerLocalIpList = initResult.third.second
+            val firstIdx = terminalSessions.indexOfFirst { it.id == "sess_1" }
+            if (firstIdx >= 0 && terminalSessions[firstIdx].lines.size <= 1 && !terminalSessions[firstIdx].isRunning) {
+                terminalSessions[firstIdx] = terminalSessions[firstIdx].copy(
+                    cwd = initResult.third.third.first,
+                    lines = initResult.third.third.second
+                )
+            }
+        }
+
         LaunchedEffect(
+            selectedTab,
+            rootToolkitSubTab,
             hybridScope,
             activeAdb,
             activeFastboot,
@@ -1633,7 +1774,9 @@ class MainActivity : ComponentActivity() {
             shizukuStatusState.isReady,
             currentLanguage
         ) {
-            refreshHybridProbeAsync()
+            if (selectedTab == 2 && rootToolkitSubTab == 1) {
+                refreshHybridProbeAsync()
+            }
         }
 
         val notifPermissionLauncher = rememberLauncherForActivityResult(
@@ -1663,60 +1806,76 @@ class MainActivity : ComponentActivity() {
 
         val slotPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                slotFiles[pickingSlotKey] = picked
-                scannedPartitions = emptyList()
-                excludedPartitionKeys.clear()
-                addLog("Slot $pickingSlotKey selected via SAF: ${picked.name} (${formatBytes(picked.size)})")
+                val slotKey = pickingSlotKey
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    slotFiles[slotKey] = picked
+                    scannedPartitions = emptyList()
+                    excludedPartitionKeys.clear()
+                    addLog("Slot $slotKey selected via SAF: ${picked.name} (${formatBytes(picked.size)})")
+                }
             }
         }
 
         val pitPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                customPitFile = picked
-                repartitionMode = true
-                addLog("Custom PIT file selected: ${picked.name} (${formatBytes(picked.size)})")
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    customPitFile = picked
+                    repartitionMode = true
+                    addLog("Custom PIT file selected: ${picked.name} (${formatBytes(picked.size)})")
+                }
             }
         }
 
         val fastbootPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                fastbootFile = resolvePickedFile(uri)
-                addLog("Fastboot image selected: ${fastbootFile?.name} (${formatBytes(fastbootFile?.size ?: 0L)})")
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    fastbootFile = picked
+                    addLog("Fastboot image selected: ${picked.name} (${formatBytes(picked.size)})")
+                }
             }
         }
 
         val sideloadZipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                sideloadZipFile = picked
-                addLog("ADB Sideload ZIP selected: ${picked.name} (${formatBytes(picked.size)})")
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    sideloadZipFile = picked
+                    addLog("ADB Sideload ZIP selected: ${picked.name} (${formatBytes(picked.size)})")
+                }
             }
         }
 
         val recoveryDirectZipPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                recoveryZipFile = picked
-                addLog("Custom Recovery Direct ZIP selected: ${picked.name} (${formatBytes(picked.size)})")
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    recoveryZipFile = picked
+                    addLog("Custom Recovery Direct ZIP selected: ${picked.name} (${formatBytes(picked.size)})")
+                }
             }
         }
 
         val adbPushPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                adbPushFile = picked
-                adbPushRemotePath = "/sdcard/Download/${picked.name}"
-                addLog("ADB Push file selected: ${picked.name} (${formatBytes(picked.size)})")
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    adbPushFile = picked
+                    adbPushRemotePath = "/sdcard/Download/${picked.name}"
+                    addLog("ADB Push file selected: ${picked.name} (${formatBytes(picked.size)})")
+                }
             }
         }
 
         val recoveryRestorePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                recoveryRestoreFile = picked
-                addLog("Recovery restore image selected: ${picked.name} (${formatBytes(picked.size)})")
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    recoveryRestoreFile = picked
+                    addLog("Recovery restore image selected: ${picked.name} (${formatBytes(picked.size)})")
+                }
             }
         }
 
@@ -1796,8 +1955,8 @@ class MainActivity : ComponentActivity() {
         val apkInstallPicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
             val adb = activeAdb
             if (uri != null && adb != null) {
-                val picked = resolvePickedFile(uri)
                 scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
                     resetOperationCancellation()
                     isBusy = true
                     progressFraction = 0f
@@ -1876,7 +2035,7 @@ class MainActivity : ComponentActivity() {
                     progressFraction = 0.01f
                     progressLabel = s.magiskConvertBtn
                     try {
-                        val targetName = resolvePickedFile(destUri).name
+                        val targetName = withContext(Dispatchers.IO) { resolvePickedFile(destUri).name }
                         withContext(Dispatchers.IO) {
                             contentResolver.openInputStream(src.uri)?.use { input ->
                                 contentResolver.openOutputStream(destUri)?.use { output ->
@@ -1903,7 +2062,7 @@ class MainActivity : ComponentActivity() {
                                 } ?: throw IllegalStateException("Unable to open destination ZIP file.")
                             } ?: throw IllegalStateException("Unable to read source APK file.")
                         }
-                        val savedZip = resolvePickedFile(destUri)
+                        val savedZip = withContext(Dispatchers.IO) { resolvePickedFile(destUri) }
                         sideloadZipFile = savedZip
                         progressFraction = 1f
                         isStatusError = false
@@ -1917,6 +2076,7 @@ class MainActivity : ComponentActivity() {
                         isStatusError = false
                         statusMessage = s.operationCancelledMsg
                     } catch (e: Exception) {
+                        runCatching { contentResolver.delete(destUri, null, null) }
                         addLog("APK -> ZIP error: ${e.message}")
                         progressFraction = 0f
                         progressLabel = ""
@@ -1995,21 +2155,25 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenMultipleDocuments()
         ) { uris ->
             if (uris.isNotEmpty()) {
-                queueItems.clear()
-                uris.forEachIndexed { idx, uri ->
-                    val picked = resolvePickedFile(uri)
-                    queueItems.add(
-                        MultiFlashQueueItem(
-                            id = "${System.currentTimeMillis()}_${idx}_${picked.name}",
-                            uri = picked.uri,
-                            name = picked.name,
-                            size = picked.size,
-                            type = RootEngine.classifyQueueFile(picked.name),
-                            enabled = true
+                scope.launch {
+                    val pickedList = withContext(Dispatchers.IO) {
+                        uris.map { resolvePickedFile(it) }
+                    }
+                    queueItems.clear()
+                    pickedList.forEachIndexed { idx, picked ->
+                        queueItems.add(
+                            MultiFlashQueueItem(
+                                id = "${System.currentTimeMillis()}_${idx}_${picked.name}",
+                                uri = picked.uri,
+                                name = picked.name,
+                                size = picked.size,
+                                type = RootEngine.classifyQueueFile(picked.name),
+                                enabled = true
+                            )
                         )
-                    )
+                    }
+                    addLog("صف چندگانه Flashify: ${pickedList.size} فایل هم‌زمان انتخاب شد ✅")
                 }
-                addLog("صف چندگانه Flashify: ${uris.size} فایل هم‌زمان انتخاب شد ✅")
             }
         }
 
@@ -2017,20 +2181,24 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenMultipleDocuments()
         ) { uris ->
             if (uris.isNotEmpty()) {
-                uris.forEachIndexed { idx, uri ->
-                    val picked = resolvePickedFile(uri)
-                    queueItems.add(
-                        MultiFlashQueueItem(
-                            id = "${System.currentTimeMillis()}_add_${idx}_${picked.name}",
-                            uri = picked.uri,
-                            name = picked.name,
-                            size = picked.size,
-                            type = RootEngine.classifyQueueFile(picked.name),
-                            enabled = true
+                scope.launch {
+                    val pickedList = withContext(Dispatchers.IO) {
+                        uris.map { resolvePickedFile(it) }
+                    }
+                    pickedList.forEachIndexed { idx, picked ->
+                        queueItems.add(
+                            MultiFlashQueueItem(
+                                id = "${System.currentTimeMillis()}_add_${idx}_${picked.name}",
+                                uri = picked.uri,
+                                name = picked.name,
+                                size = picked.size,
+                                type = RootEngine.classifyQueueFile(picked.name),
+                                enabled = true
+                            )
                         )
-                    )
+                    }
+                    addLog("${pickedList.size} فایل به انتهای صف اضافه شد ✅")
                 }
-                addLog("${uris.size} فایل به انتهای صف اضافه شد ✅")
             }
         }
 
@@ -2038,14 +2206,15 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument()
         ) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                huaweiUpdateUri = picked.uri
-                huaweiUpdateFileName = picked.name
                 scope.launch {
                     isBusy = true
                     progressFraction = 0.25f
-                    progressLabel = "اسکن ${picked.name}..."
+                    progressLabel = "اسکن پکیج هواوی..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                        huaweiUpdateUri = picked.uri
+                        huaweiUpdateFileName = picked.name
+                        progressLabel = "اسکن ${picked.name}..."
                         val entries = withContext(Dispatchers.IO) {
                             HuaweiHonorProtocol.inspectUpdateApp(contentResolver, picked.uri) { addLog(it) }
                         }
@@ -2070,13 +2239,14 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument()
         ) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
-                brandPackageUri = picked.uri
                 scope.launch {
                     isBusy = true
                     progressFraction = 0.2f
-                    progressLabel = "اسکن پکیج ${picked.name}..."
+                    progressLabel = "اسکن پکیج برند..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                        brandPackageUri = picked.uri
+                        progressLabel = "اسکن پکیج ${picked.name}..."
                         val res = withContext(Dispatchers.IO) {
                             UniversalBrandProtocol.inspectFirmwarePackage(
                                 resolver = contentResolver,
@@ -2108,10 +2278,10 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument()
         ) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
                 val sc = hybridScope
                 val adb = activeAdb
                 scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
                     resetOperationCancellation()
                     isBusy = true
                     progressFraction = 0.05f
@@ -2179,7 +2349,6 @@ class MainActivity : ComponentActivity() {
                     statusMessage = "برای پچ و فلش vbmeta گوشی را در حالت Fastboot وصل کنید."
                     return@rememberLauncherForActivityResult
                 }
-                val picked = resolvePickedFile(uri)
                 val slot = fastbootInfo?.currentSlot?.trim().orEmpty()
                 val targetPart = if (slot == "_a" || slot == "_b") "vbmeta$slot" else "vbmeta"
                 scope.launch {
@@ -2188,6 +2357,7 @@ class MainActivity : ComponentActivity() {
                     progressFraction = 0.1f
                     progressLabel = "پچ و فلش $targetPart..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
                         withContext(Dispatchers.IO) {
                             val patched = HybridRecoveryEngine.patchVbmetaFlagsDisableVerity(
                                 resolver = contentResolver,
@@ -2216,6 +2386,10 @@ class MainActivity : ComponentActivity() {
                         progressFraction = 1f
                         isStatusError = false
                         statusMessage = "پارتیشن $targetPart با dm-verity غیرفعال فلش شد ✅"
+                    } catch (_: CancellationException) {
+                        addLog(s.operationCancelledMsg)
+                        isStatusError = false
+                        statusMessage = s.operationCancelledMsg
                     } catch (e: Exception) {
                         addLog("Hybrid vbmeta Error: ${e.message}")
                         isStatusError = true
@@ -2233,12 +2407,13 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument()
         ) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
                 scope.launch {
                     isBusy = true
                     progressFraction = 0.25f
-                    progressLabel = "خواندن مانیفست ${picked.name}..."
+                    progressLabel = "خواندن مانیفست payload.bin..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                        progressLabel = "خواندن مانیفست ${picked.name}..."
                         val parsed = withContext(Dispatchers.IO) {
                             PayloadDumperEngine.inspectPayload(
                                 resolver = contentResolver,
@@ -2296,7 +2471,13 @@ class MainActivity : ComponentActivity() {
                         progressFraction = 1f
                         isStatusError = false
                         statusMessage = "${part.name}.img استخراج و تایید شد (${formatBytes(written)} · SHA256=${sha.take(12)}…) ✅"
+                    } catch (_: CancellationException) {
+                        runCatching { contentResolver.delete(destUri, null, null) }
+                        addLog(s.operationCancelledMsg)
+                        isStatusError = false
+                        statusMessage = s.operationCancelledMsg
                     } catch (e: Exception) {
+                        runCatching { contentResolver.delete(destUri, null, null) }
                         addLog("Payload Extract Error: ${e.message}")
                         isStatusError = true
                         statusMessage = e.message ?: "Payload Extract Error"
@@ -2319,13 +2500,14 @@ class MainActivity : ComponentActivity() {
                     statusMessage = "ابتدا گوشی را در حالت Qualcomm EDL 9008 (05C6:9008) متصل کنید."
                     return@rememberLauncherForActivityResult
                 }
-                val picked = resolvePickedFile(uri)
                 scope.launch {
                     resetOperationCancellation()
                     isBusy = true
                     progressFraction = 0.05f
-                    progressLabel = "Sahara Firehose: ${picked.name}..."
+                    progressLabel = "Sahara Firehose..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                        progressLabel = "Sahara Firehose: ${picked.name}..."
                         val msg = withContext(Dispatchers.IO) {
                             ChipsetUnbrickEngine.uploadFirehoseProgrammer(
                                 binding = binding,
@@ -2344,6 +2526,10 @@ class MainActivity : ComponentActivity() {
                         progressFraction = 1f
                         isStatusError = false
                         statusMessage = msg
+                    } catch (_: CancellationException) {
+                        addLog(s.operationCancelledMsg)
+                        isStatusError = false
+                        statusMessage = s.operationCancelledMsg
                     } catch (e: Exception) {
                         addLog("EDL Sahara Firehose Error: ${e.message}")
                         isStatusError = true
@@ -2407,7 +2593,6 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument()
         ) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
                 val targetOtg = proTargetOtg
                 val rGrant = rootStatusState.isGranted
                 val adbSnap = activeAdb
@@ -2415,8 +2600,10 @@ class MainActivity : ComponentActivity() {
                     resetOperationCancellation()
                     isBusy = true
                     progressFraction = 0.08f
-                    progressLabel = "نصب بسته ${picked.name}..."
+                    progressLabel = "نصب بسته APK/XAPK..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                        progressLabel = "نصب بسته ${picked.name}..."
                         val msg = withContext(Dispatchers.IO) {
                             AppManagerAndKnoxEngine.installSplitOrSinglePackage(
                                 context = this@MainActivity,
@@ -2439,6 +2626,10 @@ class MainActivity : ComponentActivity() {
                         progressFraction = 1f
                         isStatusError = false
                         statusMessage = msg
+                    } catch (_: CancellationException) {
+                        addLog(s.operationCancelledMsg)
+                        isStatusError = false
+                        statusMessage = s.operationCancelledMsg
                     } catch (e: Exception) {
                         addLog("Split APK Install Error: ${e.message}")
                         isStatusError = true
@@ -2457,7 +2648,6 @@ class MainActivity : ComponentActivity() {
         ) { uri ->
             val connectedPeer = peerConnectedInfo
             if (uri != null && connectedPeer != null) {
-                val picked = resolvePickedFile(uri)
                 val targetHost = peerHostInput.trim().ifBlank { connectedPeer.hostIp }
                 val targetPort = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
                 val targetPin = peerPinInput.trim()
@@ -2465,8 +2655,10 @@ class MainActivity : ComponentActivity() {
                 scope.launch {
                     isBusy = true
                     progressFraction = 0.02f
-                    progressLabel = "ارسال ${picked.name} به گوشی مقابل..."
+                    progressLabel = "آماده‌سازی ارسال فایل..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                        progressLabel = "ارسال ${picked.name} به گوشی مقابل..."
                         var lastPct = -1
                         val msg = withContext(Dispatchers.IO) {
                             PeerLinkEngine.pushFileToPeer(
@@ -2516,6 +2708,7 @@ class MainActivity : ComponentActivity() {
             pendingHuaweiExtractEntry = null
             if (destUri != null && srcUri != null && entry != null) {
                 scope.launch {
+                    resetOperationCancellation()
                     isBusy = true
                     progressFraction = 0.05f
                     progressLabel = "استخراج ${entry.name}..."
@@ -2529,13 +2722,19 @@ class MainActivity : ComponentActivity() {
                                 onProgress = { done, total ->
                                     val frac = if (total > 0L) done.toFloat() / total.toFloat() else 0.5f
                                     runOnUiThread { progressFraction = frac.coerceIn(0.02f, 1f) }
-                                }
+                                },
+                                isCancelled = { operationCancelled }
                             )
                         }
                         progressFraction = 1f
                         isStatusError = false
                         statusMessage = "پارتیشن ${entry.name} (${formatBytes(written)}) استخراج شد ✅"
                         addLog(statusMessage)
+                    } catch (_: CancellationException) {
+                        runCatching { contentResolver.delete(destUri, null, null) }
+                        addLog(s.operationCancelledMsg)
+                        isStatusError = false
+                        statusMessage = s.operationCancelledMsg
                     } catch (e: Exception) {
                         runCatching { contentResolver.delete(destUri, null, null) }
                         addLog("استخراج پارتیشن هواوی ناموفق بود: ${e.message}")
@@ -2543,6 +2742,7 @@ class MainActivity : ComponentActivity() {
                         statusMessage = e.message ?: "Extract Error"
                     } finally {
                         progressFraction = 0f
+                        resetOperationCancellation()
                         isBusy = false
                     }
                 }
@@ -2553,13 +2753,14 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument()
         ) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
                 parsedPackageUri = uri
                 scope.launch {
                     isBusy = true
                     progressFraction = 0.25f
-                    progressLabel = "تحلیل ${picked.name}..."
+                    progressLabel = "تحلیل پکیج..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                        progressLabel = "تحلیل ${picked.name}..."
                         val rep = withContext(Dispatchers.IO) {
                             MultiAppToolboxEngine.inspectAnyFirmwareOrKernelPackage(
                                 resolver = contentResolver,
@@ -2588,12 +2789,12 @@ class MainActivity : ComponentActivity() {
             ActivityResultContracts.OpenDocument()
         ) { uri ->
             if (uri != null) {
-                val picked = resolvePickedFile(uri)
                 scope.launch {
                     isBusy = true
                     progressFraction = 0.35f
                     progressLabel = "محاسبه MD5 / SHA / CRC32..."
                     try {
+                        val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
                         val chk = withContext(Dispatchers.IO) {
                             MultiAppToolboxEngine.computeFileChecksums(
                                 resolver = contentResolver,
@@ -2624,18 +2825,18 @@ class MainActivity : ComponentActivity() {
             val key = pendingStockPickKey
             pendingStockPickKey = ""
             if (uri != null && key.isNotBlank()) {
-                val picked = resolvePickedFile(uri)
-                when (key) {
-                    "BL" -> stockBlFile = picked
-                    "CP" -> stockCpFile = picked
-                    "CSC" -> stockCscFile = picked
-                    "SELF_BOOT" -> selfRestoreBootFile = picked
-                    "SELF_ROM_ZIP" -> selfRestoreRomZipFile = picked
-                    "SELF_MAGISK_ZIP" -> selfRestoreMagiskZipFile = picked
-                    "AP_OFFICIAL" -> {
-                        stockOfficialApFile = picked
-                        extractedBootTarResult = null
-                        scope.launch {
+                scope.launch {
+                    val picked = withContext(Dispatchers.IO) { resolvePickedFile(uri) }
+                    when (key) {
+                        "BL" -> stockBlFile = picked
+                        "CP" -> stockCpFile = picked
+                        "CSC" -> stockCscFile = picked
+                        "SELF_BOOT" -> selfRestoreBootFile = picked
+                        "SELF_ROM_ZIP" -> selfRestoreRomZipFile = picked
+                        "SELF_MAGISK_ZIP" -> selfRestoreMagiskZipFile = picked
+                        "AP_OFFICIAL" -> {
+                            stockOfficialApFile = picked
+                            extractedBootTarResult = null
                             val summary = withContext(Dispatchers.IO) {
                                 StockRestoreAndPatchEngine.inspectTargetStockPackage(
                                     resolver = contentResolver,
@@ -2647,10 +2848,8 @@ class MainActivity : ComponentActivity() {
                             stockOfficialApInspect = summary
                             addLog("AP Official Inspect: ${summary.summaryFa}")
                         }
-                    }
-                    "AP_PATCHED" -> {
-                        stockPatchedApFile = picked
-                        scope.launch {
+                        "AP_PATCHED" -> {
+                            stockPatchedApFile = picked
                             val summary = withContext(Dispatchers.IO) {
                                 StockRestoreAndPatchEngine.inspectTargetStockPackage(
                                     resolver = contentResolver,
@@ -2799,9 +2998,20 @@ class MainActivity : ComponentActivity() {
         }
 
         if (showBugReportDialog) {
+            val bugReportSpecsPreview = remember(
+                showBugReportDialog,
+                attachedDeviceSummaries.size,
+                activeBinding,
+                activeAdb,
+                fastbootInfo,
+                samAtInfo,
+                lowLevelProbeResult
+            ) {
+                buildAutoSpecsPreview()
+            }
             BugReportDialog(
                 s = s,
-                autoSpecsPreview = buildAutoSpecsPreview(),
+                autoSpecsPreview = bugReportSpecsPreview,
                 userNote = bugReportNote,
                 onUserNoteChange = { bugReportNote = it },
                 onSendEmail = {
@@ -2954,68 +3164,14 @@ class MainActivity : ComponentActivity() {
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
 
-                if (progressFraction > 0f || isBusy) {
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = progressLabel.ifBlank { s.processing },
-                                fontSize = 12.sp,
-                                color = if (cancelRequestedUi) Color(0xFFFCA5A5) else Color(0xFFCBD5E1),
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = "${(progressFraction * 100).toInt()}%",
-                                fontSize = 12.sp,
-                                fontFamily = FontFamily.Monospace,
-                                color = Color(0xFF60A5FA)
-                            )
-                            if (isBusy) {
-                                Spacer(modifier = Modifier.width(8.dp))
-                                OutlinedButton(
-                                    onClick = { requestOperationCancellation() },
-                                    enabled = !cancelRequestedUi,
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                                    modifier = Modifier.height(30.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Default.Close,
-                                        contentDescription = s.cancelBtn,
-                                        tint = Color(0xFFFCA5A5),
-                                        modifier = Modifier.size(14.dp)
-                                    )
-                                    Spacer(modifier = Modifier.width(3.dp))
-                                    Text(
-                                        text = s.cancelBtn,
-                                        fontSize = 11.sp,
-                                        color = Color(0xFFFCA5A5),
-                                        maxLines = 1
-                                    )
-                                }
-                            }
-                        }
-                        if (progressFraction > 0f) {
-                            LinearProgressIndicator(
-                                progress = { progressFraction.coerceIn(0f, 1f) },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                            )
-                        } else {
-                            LinearProgressIndicator(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(8.dp)
-                            )
-                        }
-                    }
-                }
+                OperationProgressBanner(
+                    s = s,
+                    isBusy = isBusy,
+                    progressFraction = progressFraction,
+                    progressLabel = progressLabel,
+                    cancelRequestedUi = cancelRequestedUi,
+                    onCancel = { requestOperationCancellation() }
+                )
 
                 fun collectSelectedSlotInputs(): List<DownloadModeSlotInput> =
                     FIRMWARE_SLOTS.mapNotNull { meta ->
@@ -3279,16 +3435,105 @@ class MainActivity : ComponentActivity() {
                     )
                 }
 
-                when (selectedTab) {
-                    0 -> DownloadModeFourFileTab(
-                        usbStatusHeader = {
-                            UsbConnectionCard(
+                fun handleBridgeAction(act: InAppBridgeAction) {
+                    when (act) {
+                        InAppBridgeAction.OPEN_DOWNLOAD_MODE -> {
+                            selectedTab = 0
+                            flashSubTab = 0
+                        }
+                        InAppBridgeAction.OPEN_MULTI_BRAND_FLASH,
+                        InAppBridgeAction.OPEN_HUAWEI_MODULE -> {
+                            selectedTab = 0
+                            flashSubTab = 1
+                        }
+                        InAppBridgeAction.OPEN_CHIPSET_UNBRICK -> {
+                            selectedTab = 0
+                            flashSubTab = 2
+                        }
+                        InAppBridgeAction.OPEN_RECOVERY_ROM_FINDER -> {
+                            selectedTab = 0
+                            flashSubTab = 3
+                        }
+                        InAppBridgeAction.OPEN_PAYLOAD_PARSERS -> {
+                            selectedTab = 0
+                            flashSubTab = 4
+                        }
+                        InAppBridgeAction.OPEN_ADB_FASTBOOT,
+                        InAppBridgeAction.OPEN_SAM_CSC -> {
+                            selectedTab = 1
+                            adbToolsSubTab = 0
+                        }
+                        InAppBridgeAction.OPEN_OTG_MONITOR -> {
+                            selectedTab = 1
+                            adbToolsSubTab = 1
+                        }
+                        InAppBridgeAction.OPEN_SPLIT_DEBLOAT_DIAG -> {
+                            selectedTab = 1
+                            adbToolsSubTab = 2
+                        }
+                        InAppBridgeAction.OPEN_PEER_LINK -> {
+                            selectedTab = 1
+                            adbToolsSubTab = 3
+                        }
+                        InAppBridgeAction.OPEN_ROOT_QUEUE -> {
+                            selectedTab = 2
+                            rootToolkitSubTab = 0
+                        }
+                    }
+                }
+
+                val flashScrollStates = remember { List(5) { ScrollState(0) } }
+                val adbScrollStates = remember { List(4) { ScrollState(0) } }
+
+                KeepAliveTabHost(
+                    selectedKey = selectedTab,
+                    keys = listOf(0, 1, 2, 3, 4, 5),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f)
+                ) { tabKey ->
+                    when (tabKey) {
+                    0 -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(flashScrollStates[flashSubTab.coerceIn(0, 4)]),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        UsbConnectionCard(
+                            s = s,
+                            enhancedSpeed = enhancedSpeed,
+                            onBrowseUsbFlash = { safFolderPicker.launch(null) }
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                0 to (if (currentLanguage.isRtl) "سامسونگ (5 فایل)" else "Samsung (5-File)"),
+                                1 to (if (currentLanguage.isRtl) "سایر برندها و هواوی" else "Multi-Brand & Huawei"),
+                                2 to (if (currentLanguage.isRtl) "آنبریک EDL / MTK" else "EDL / MTK Unbrick"),
+                                3 to (if (currentLanguage.isRtl) "کتابخانه رام و ریکاوری" else "ROM & Recovery Lib"),
+                                4 to (if (currentLanguage.isRtl) "استخراج OTA و هش" else "Payload & Parsers")
+                            ).forEach { (idx, label) ->
+                                SubSectionButton(
+                                    title = label,
+                                    selected = flashSubTab == idx,
+                                    onClick = { flashSubTab = idx },
+                                    modifier = Modifier.width(138.dp)
+                                )
+                            }
+                        }
+
+                        KeepAliveInlineSwitch(
+                            selectedKey = flashSubTab.coerceIn(0, 4),
+                            keys = listOf(0, 1, 2, 3, 4),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { fSubKey ->
+                            when (fSubKey) {
+                            0 -> DownloadModeFourFileTab(
                                 s = s,
-                                enhancedSpeed = enhancedSpeed,
-                                onBrowseUsbFlash = { safFolderPicker.launch(null) }
-                            )
-                        },
-                        s = s,
                         slotFiles = slotFiles,
                         onBrowseUsbFlash = { safFolderPicker.launch(null) },
                         postFlashRebootMode = postFlashRebootMode,
@@ -3452,25 +3697,722 @@ class MainActivity : ComponentActivity() {
                                 startDownloadModeFlashConfirmed()
                             }
                         },
-                        onFlashAllUsb = {
-                            pendingMultiTargetFlash = true
-                            if (eraseUserdata || tflashMode || repartitionMode || customPitFile != null) {
-                                showDangerousFlashConfirm = true
-                            } else {
-                                startMultiTargetHubFlashConfirmed()
+                            onFlashAllUsb = {
+                                pendingMultiTargetFlash = true
+                                if (eraseUserdata || tflashMode || repartitionMode || customPitFile != null) {
+                                    showDangerousFlashConfirm = true
+                                } else {
+                                    startMultiTargetHubFlashConfirmed()
+                                }
+                            }
+                        )
+
+                            1 -> {
+                                MultiBrandFlasherCard(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    targetFastbootReady = activeFastboot != null,
+                                    selectedBrand = selectedBrandProfile,
+                                    onSelectBrand = { selectedBrandProfile = it },
+                                    lowLevelProbe = lowLevelProbeResult,
+                                    fastbootAllVars = fastbootAllVars,
+                                    onReadFastbootAllVars = {
+                                        val fb = activeFastboot
+                                        if (fb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val vars = withContext(Dispatchers.IO) {
+                                                        fb.readAllVariables { addLog(it) }
+                                                    }
+                                                    fastbootAllVars = vars
+                                                    isStatusError = false
+                                                    statusMessage = "getvar:all کامل شد (${vars.size} متغیر) ✅"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "getvar:all Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    packageResult = brandPackageResult,
+                                    packageSteps = brandPackageSteps,
+                                    onPickPackage = { brandPackagePicker.launch(arrayOf("*/*")) },
+                                    onClearPackage = {
+                                        brandPackageUri = null
+                                        brandPackageResult = null
+                                        brandPackageSteps = emptyList()
+                                    },
+                                    onToggleStep = { stepId, checked ->
+                                        brandPackageSteps = brandPackageSteps.map {
+                                            if (it.id == stepId) it.copy(enabled = checked) else it
+                                        }
+                                    },
+                                    onFlashPackage = {
+                                        val fb = activeFastboot
+                                        val pkgUri = brandPackageUri
+                                        if (fb != null && pkgUri != null) {
+                                            val snapshot = brandPackageSteps.toList()
+                                            scope.launch {
+                                                resetOperationCancellation()
+                                                isBusy = true
+                                                progressFraction = 0.02f
+                                                progressLabel = "شروع فلش پکیج برند..."
+                                                FlashForegroundService.update(
+                                                    this@MainActivity,
+                                                    "Multi-Brand Fastboot Flash",
+                                                    s.notifFlashKeepConnected,
+                                                    1
+                                                )
+                                                var lastPct = -1
+                                                try {
+                                                    val doneCount = withContext(Dispatchers.IO) {
+                                                        UniversalBrandProtocol.flashPackageStepsOverOtg(
+                                                            resolver = contentResolver,
+                                                            archiveUri = pkgUri,
+                                                            steps = snapshot,
+                                                            fastboot = fb,
+                                                            cacheDir = cacheDir,
+                                                            onLog = { addLog(it) },
+                                                            onProgress = { idx, totalSteps, sent, totalBytes, lbl ->
+                                                                val stepFrac = if (totalBytes > 0L) sent.toFloat() / totalBytes.toFloat() else 0f
+                                                                val overall = ((idx.toFloat() + stepFrac) / maxOf(1, totalSteps).toFloat()).coerceIn(0.01f, 1f)
+                                                                val pct = (overall * 100f).toInt().coerceIn(0, 100)
+                                                                if (pct != lastPct) {
+                                                                    lastPct = pct
+                                                                    FlashForegroundService.update(
+                                                                        this@MainActivity,
+                                                                        "[${idx + 1}/$totalSteps] $lbl",
+                                                                        s.notifFlashKeepConnected,
+                                                                        pct
+                                                                    )
+                                                                }
+                                                                runOnUiThread {
+                                                                    if (!operationCancelled) {
+                                                                        progressFraction = overall
+                                                                        progressLabel = "[${idx + 1}/$totalSteps] $lbl"
+                                                                    }
+                                                                }
+                                                            },
+                                                            isCancelled = { operationCancelled }
+                                                        )
+                                                    }
+                                                    progressFraction = 1f
+                                                    isStatusError = false
+                                                    statusMessage = "پکیج برند با موفقیت فلش شد ($doneCount مرحله ✅)"
+                                                } catch (_: CancellationException) {
+                                                    addLog(s.operationCancelledMsg)
+                                                    progressFraction = 0f
+                                                    statusMessage = s.operationCancelledMsg
+                                                } catch (e: Exception) {
+                                                    addLog("Brand Package Flash Error: ${e.message}")
+                                                    progressFraction = 0f
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Brand Flash Error"
+                                                } finally {
+                                                    FlashForegroundService.stop(this@MainActivity)
+                                                    resetOperationCancellation()
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onRunOemCommand = { cmd ->
+                                        val fb = activeFastboot
+                                        if (fb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    addLog("fastboot > $cmd")
+                                                    val res = withContext(Dispatchers.IO) {
+                                                        fb.sendCommand(cmd, timeoutMs = 25000)
+                                                    }
+                                                    res.infoLines.forEach { addLog("INFO: $it") }
+                                                    if (res.status == "OKAY") {
+                                                        isStatusError = false
+                                                        statusMessage = "OKAY: ${res.message.ifBlank { cmd }}"
+                                                        addLog("OKAY (${res.message})")
+                                                    } else {
+                                                        isStatusError = true
+                                                        statusMessage = "${res.status}: ${res.message}"
+                                                        addLog("${res.status}: ${res.message}")
+                                                    }
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Fastboot OEM Error"
+                                                    addLog("Fastboot OEM Error: ${e.message}")
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    formatBytes = ::formatBytes
+                                )
+
+                                HuaweiServiceCard(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    targetFastbootReady = activeFastboot != null,
+                                    targetAdbReady = activeAdb != null,
+                                    huaweiFbInfo = huaweiFbInfo,
+                                    huaweiUpdateEntries = huaweiUpdateEntries,
+                                    huaweiUpdateFileName = huaweiUpdateFileName,
+                                    onReadHuaweiFastbootInfo = {
+                                        val fb = activeFastboot
+                                        if (fb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val info = withContext(Dispatchers.IO) {
+                                                        HuaweiHonorProtocol.readFastbootHuaweiInfo(fb) { addLog(it) }
+                                                    }
+                                                    huaweiFbInfo = info
+                                                    isStatusError = false
+                                                    statusMessage = "اطلاعات Huawei/Honor خوانده شد: ${info.model.ifBlank { "OK" }}"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Huawei Fastboot Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onSendHuaweiUnlockCode = { code, relock ->
+                                        val fb = activeFastboot
+                                        if (fb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val res = withContext(Dispatchers.IO) {
+                                                        HuaweiHonorProtocol.sendHuaweiUnlockCode(fb, code, relock) { addLog(it) }
+                                                    }
+                                                    isStatusError = false
+                                                    statusMessage = res
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Huawei Unlock Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onPickHuaweiUpdateApp = { huaweiUpdatePicker.launch(arrayOf("*/*")) },
+                                    onExtractHuaweiEntry = { entry ->
+                                        pendingHuaweiExtractEntry = entry
+                                        huaweiExtractCreateLauncher.launch("${entry.fastbootPartitionHint}.img")
+                                    },
+                                    onSendHuaweiEntryToFastboot = { entry ->
+                                        val fb = activeFastboot
+                                        val srcUri = huaweiUpdateUri
+                                        if (fb != null && srcUri != null) {
+                                            scope.launch {
+                                                resetOperationCancellation()
+                                                isBusy = true
+                                                progressFraction = 0.05f
+                                                progressLabel = "استخراج و فلش ${entry.fastbootPartitionHint}..."
+                                                FlashForegroundService.update(
+                                                    this@MainActivity,
+                                                    "Huawei Flash ${entry.fastbootPartitionHint}",
+                                                    s.notifFlashKeepConnected,
+                                                    1
+                                                )
+                                                try {
+                                                    val tempImg = java.io.File(cacheDir, "hw_part_${entry.fastbootPartitionHint}.img")
+                                                    withContext(Dispatchers.IO) {
+                                                        try {
+                                                            HuaweiHonorProtocol.extractEntryToUri(
+                                                                resolver = contentResolver,
+                                                                sourceUri = srcUri,
+                                                                entry = entry,
+                                                                destUri = Uri.fromFile(tempImg),
+                                                                onProgress = { d, t ->
+                                                                    val f = if (t > 0L) (d.toFloat() / t.toFloat()) * 0.45f else 0.2f
+                                                                    runOnUiThread {
+                                                                        if (!operationCancelled) {
+                                                                            progressFraction = f.coerceIn(0.02f, 0.45f)
+                                                                        }
+                                                                    }
+                                                                },
+                                                                isCancelled = { operationCancelled }
+                                                            )
+                                                            fb.flashUri(
+                                                                resolver = contentResolver,
+                                                                partition = entry.fastbootPartitionHint,
+                                                                uri = Uri.fromFile(tempImg),
+                                                                fileName = tempImg.name,
+                                                                fileSize = tempImg.length(),
+                                                                onLog = { addLog(it) },
+                                                                onProgress = { sent, tot ->
+                                                                    val f = 0.45f + (sent.toFloat() / maxOf(tot, 1L)) * 0.55f
+                                                                    runOnUiThread {
+                                                                        if (!operationCancelled) {
+                                                                            progressFraction = f.coerceIn(0.45f, 1f)
+                                                                        }
+                                                                    }
+                                                                },
+                                                                isCancelled = { operationCancelled }
+                                                            )
+                                                        } finally {
+                                                            runCatching { tempImg.delete() }
+                                                        }
+                                                    }
+                                                    progressFraction = 1f
+                                                    isStatusError = false
+                                                    statusMessage = "پارتیشن ${entry.fastbootPartitionHint} هواوی فلش شد ✅"
+                                                } catch (_: CancellationException) {
+                                                    addLog(s.operationCancelledMsg)
+                                                    progressFraction = 0f
+                                                    statusMessage = s.operationCancelledMsg
+                                                } catch (e: Exception) {
+                                                    addLog("Huawei Fastboot Flash Error: ${e.message}")
+                                                    progressFraction = 0f
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Huawei Flash Error"
+                                                } finally {
+                                                    FlashForegroundService.stop(this@MainActivity)
+                                                    resetOperationCancellation()
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onHuaweiAdbShortcut = { mode ->
+                                        val adb = activeAdb
+                                        if (adb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    withContext(Dispatchers.IO) { adb.reboot(mode) }
+                                                    isStatusError = false
+                                                    statusMessage = "دستور انتقال هواوی به $mode ارسال شد ✅"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Huawei ADB Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    formatBytes = ::formatBytes
+                                )
+                            }
+
+                            2 -> {
+                                ProTargetScopeCard(
+                                    isFa = currentLanguage.isRtl,
+                                    onTargetOtg = proTargetOtg,
+                                    onTargetOtgChange = { proTargetOtg = it }
+                                )
+                                ChipsetUnbrickCard(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    lowLevelProbe = lowLevelProbeResult,
+                                    edlStorageReport = edlStorageReport,
+                                    edlRawSteps = edlRawSteps,
+                                    mtkScatterParts = mtkScatterParts,
+                                    onUploadFirehose = {
+                                        if (activeBinding?.protocol != DetectedProtocol.EDL_9008) {
+                                            isStatusError = true
+                                            statusMessage = "ابتدا گوشی را در حالت Qualcomm EDL 9008 (05C6:9008) متصل کنید."
+                                        } else {
+                                            edlFirehosePicker.launch(arrayOf("*/*"))
+                                        }
+                                    },
+                                    onProbeFirehoseStorage = { memType ->
+                                        val binding = activeBinding
+                                        if (binding == null || binding.protocol != DetectedProtocol.EDL_9008) {
+                                            isStatusError = true
+                                            statusMessage = "دستگاه در حالت EDL 9008 متصل نیست."
+                                        } else {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val report = withContext(Dispatchers.IO) {
+                                                        ChipsetUnbrickEngine.firehoseConfigureAndProbeStorage(
+                                                            binding = binding,
+                                                            memoryType = memType,
+                                                            onLog = { addLog(it) }
+                                                        )
+                                                    }
+                                                    edlStorageReport = report
+                                                    isStatusError = false
+                                                    statusMessage = "اطلاعات حافظه Firehose دریافت شد ✅"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Firehose Probe Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onPickRawProgramXml = { edlRawProgramPicker.launch(arrayOf("*/*")) },
+                                    onSyncMtkBrom = {
+                                        val binding = activeBinding
+                                        if (binding == null || binding.protocol != DetectedProtocol.MTK_BROM) {
+                                            isStatusError = true
+                                            statusMessage = "ابتدا گوشی MediaTek را در حالت BROM / Preloader متصل کنید."
+                                        } else {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val info = withContext(Dispatchers.IO) {
+                                                        ChipsetUnbrickEngine.bromSyncAndInspect(
+                                                            binding = binding,
+                                                            onLog = { addLog(it) }
+                                                        )
+                                                    }
+                                                    edlStorageReport = info
+                                                    isStatusError = false
+                                                    statusMessage = "همگام‌سازی MTK BROM / Preloader انجام شد ✅"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "MTK BROM Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onRebootMtkPreloader = {
+                                        scope.launch {
+                                            isBusy = true
+                                            try {
+                                                val resMsg = withContext(Dispatchers.IO) {
+                                                    val adb = activeAdb
+                                                    val fb = activeFastboot
+                                                    when {
+                                                        proTargetOtg && adb != null -> {
+                                                            addLog("OTG ADB -> reboot preloader...")
+                                                            adb.reboot("preloader")
+                                                            "دستور ریبوت به MTK Preloader از طریق OTG ADB ارسال شد ✅"
+                                                        }
+                                                        proTargetOtg && fb != null -> {
+                                                            addLog("OTG Fastboot -> oem reboot-preloader...")
+                                                            val r1 = fb.sendCommand("oem reboot-preloader")
+                                                            if (r1.status != "OKAY") {
+                                                                val r2 = fb.sendCommand("reboot-preloader")
+                                                                if (r2.status != "OKAY") {
+                                                                    throw IllegalStateException(
+                                                                        r2.message.ifBlank { r1.message.ifBlank { "بوت‌لودر ریبوت Preloader را پشتیبانی نکرد." } }
+                                                                    )
+                                                                }
+                                                            }
+                                                            "دستور ریبوت به MTK Preloader در Fastboot اجرا شد ✅"
+                                                        }
+                                                        !proTargetOtg && (rootStatusState.isGranted || shizukuStatusState.isRootMode) -> {
+                                                            val hMode = com.otgflashtool.app.tools.HybridTargetScope.HOST_LOCAL
+                                                            HybridRecoveryEngine.executePowerAction(
+                                                                context = this@MainActivity,
+                                                                scope = hMode,
+                                                                target = com.otgflashtool.app.tools.HybridPowerTarget.MTK_PRELOADER,
+                                                                rootGranted = rootStatusState.isGranted,
+                                                                activeAdb = null,
+                                                                activeFastboot = null,
+                                                                onLog = { addLog(it) }
+                                                            )
+                                                        }
+                                                        proTargetOtg -> throw IllegalStateException("ابتدا گوشی دوم (MediaTek) را در حالت ADB یا Fastboot متصل کنید.")
+                                                        else -> throw IllegalStateException("برای ریبوت این گوشی به Preloader، ابتدا Root Opt-In یا Shizuku Root را فعال کنید.")
+                                                    }
+                                                }
+                                                isStatusError = false
+                                                statusMessage = resMsg
+                                            } catch (e: Exception) {
+                                                addLog("MTK Preloader Reboot error: ${e.message}")
+                                                isStatusError = true
+                                                statusMessage = e.message ?: "MTK Preloader Error"
+                                            } finally {
+                                                isBusy = false
+                                            }
+                                        }
+                                    },
+                                    onPickMtkScatter = { mtkScatterPicker.launch(arrayOf("*/*")) }
+                                )
+                            }
+
+                            3 -> {
+                                val targetProfileLib = remember(activeAdb?.banner, fastbootInfo, samAtInfo) {
+                                    CustomRomRecoveryEngine.buildTargetProfile(
+                                        adbBanner = activeAdb?.banner.orEmpty(),
+                                        fastbootProduct = fastbootInfo?.product.orEmpty(),
+                                        fastbootSlot = fastbootInfo?.currentSlot.orEmpty(),
+                                        samModel = samAtInfo?.model.orEmpty()
+                                    )
+                                }
+                                RecoveryAndRomFinderSection(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    hostProfile = hostSpecProfile,
+                                    usbTargetProfile = targetProfileLib,
+                                    onlineCheckResult = onlineCheckResult,
+                                    isCheckingOnline = isCheckingOnlineAvail,
+                                    libraryArtifacts = libraryArtifacts,
+                                    isFetchingLibrary = isFetchingLibrary,
+                                    downloadedLibraryItems = downloadedLibraryItems,
+                                    onCheckOnline = { codename ->
+                                        if (!isCheckingOnlineAvail) {
+                                            isCheckingOnlineAvail = true
+                                            scope.launch {
+                                                try {
+                                                    val res = withContext(Dispatchers.IO) {
+                                                        CustomRomRecoveryEngine.probeOnlineAvailability(codename)
+                                                    }
+                                                    onlineCheckResult = res
+                                                    addLog("Online check [$codename]: TWRP=${res.twrpOfficial} · OFox=${res.orangeFoxOfficial} · Lineage=${res.lineageOfficial}")
+                                                } finally {
+                                                    isCheckingOnlineAvail = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onFetchLibraryArtifacts = { profile ->
+                                        if (!isFetchingLibrary) {
+                                            isFetchingLibrary = true
+                                            scope.launch {
+                                                try {
+                                                    val items = withContext(Dispatchers.IO) {
+                                                        FirmwareLibraryEngine.fetchLibraryDownloads(profile) { addLog(it) }
+                                                    }
+                                                    libraryArtifacts = items
+                                                    addLog("کتابخانه دانلود [${profile.codename}]: ${items.size} فایل پیدا شد ✅")
+                                                } catch (e: Exception) {
+                                                    addLog("Library Fetch Error: ${e.message}")
+                                                } finally {
+                                                    isFetchingLibrary = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onDownloadLibraryArtifact = { artifact, codename ->
+                                        if (!isBusy) {
+                                            scope.launch {
+                                                resetOperationCancellation()
+                                                isBusy = true
+                                                isStatusError = false
+                                                progressFraction = 0.02f
+                                                progressLabel = "دانلود ${artifact.fileName}..."
+                                                statusMessage = "در حال دانلود ${artifact.fileName}..."
+                                                FlashForegroundService.update(
+                                                    this@MainActivity,
+                                                    "Download: ${artifact.fileName}",
+                                                    s.notifFlashKeepConnected,
+                                                    1
+                                                )
+                                                var lastPct = -1
+                                                try {
+                                                    val saved = withContext(Dispatchers.IO) {
+                                                        FirmwareLibraryEngine.downloadArtifactToDevice(
+                                                            context = this@MainActivity,
+                                                            artifact = artifact,
+                                                            codename = codename,
+                                                            onLog = { addLog(it) },
+                                                            onProgress = { dl, tot ->
+                                                                val frac = if (tot > 0L) (dl.toFloat() / tot.toFloat()).coerceIn(0.01f, 1f) else 0.25f
+                                                                val pct = (frac * 100f).toInt().coerceIn(0, 100)
+                                                                if (pct != lastPct) {
+                                                                    lastPct = pct
+                                                                    FlashForegroundService.update(
+                                                                        this@MainActivity,
+                                                                        "Download: ${artifact.fileName} ($pct%)",
+                                                                        s.notifFlashKeepConnected,
+                                                                        pct
+                                                                    )
+                                                                }
+                                                                runOnUiThread {
+                                                                    if (!operationCancelled) {
+                                                                        progressFraction = frac
+                                                                        progressLabel = "${formatBytes(dl)} / ${formatBytes(tot)}"
+                                                                    }
+                                                                }
+                                                            },
+                                                            isCancelled = { operationCancelled }
+                                                        )
+                                                    }
+                                                    val updated = listOf(saved) + downloadedLibraryItems.filterNot {
+                                                        it.fileName == saved.fileName && it.codename == saved.codename
+                                                    }
+                                                    downloadedLibraryItems = updated
+                                                    FirmwareLibraryEngine.saveDownloadedItems(this@MainActivity, updated)
+                                                    progressFraction = 1f
+                                                    progressLabel = "تکمیل شد ✅"
+                                                    isStatusError = false
+                                                    statusMessage = "${saved.fileName} دانلود و تایید شد ✅"
+                                                } catch (_: CancellationException) {
+                                                    isStatusError = false
+                                                    statusMessage = s.operationCancelledMsg
+                                                } catch (e: Exception) {
+                                                    addLog("Download Error: ${e.message}")
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Download Error"
+                                                } finally {
+                                                    FlashForegroundService.stop(this@MainActivity)
+                                                    resetOperationCancellation()
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onAddDownloadedToQueue = { item ->
+                                        val qType = if (item.fileName.endsWith(".img", ignoreCase = true) ||
+                                            item.fileName.endsWith(".tar", ignoreCase = true)
+                                        ) {
+                                            item.category.suggestedQueueType
+                                        } else {
+                                            RootEngine.classifyQueueFile(item.fileName)
+                                        }
+                                        queueItems.add(
+                                            MultiFlashQueueItem(
+                                                id = "lib_${System.currentTimeMillis()}_${item.fileName}",
+                                                uri = Uri.parse(item.uriString),
+                                                name = item.fileName,
+                                                size = item.sizeBytes,
+                                                type = qType,
+                                                enabled = true
+                                            )
+                                        )
+                                        selectedTab = 2
+                                        rootToolkitSubTab = 0
+                                        isStatusError = false
+                                        statusMessage = "${item.fileName} به صف فلش چندگانه اضافه شد ✅"
+                                        addLog("Library -> Multi-Queue: ${item.fileName}")
+                                    },
+                                    onRemoveDownloadedItem = { itemId ->
+                                        val updated = downloadedLibraryItems.filterNot { it.id == itemId }
+                                        downloadedLibraryItems = updated
+                                        FirmwareLibraryEngine.saveDownloadedItems(this@MainActivity, updated)
+                                    },
+                                    onOpenWirelessNoOtgTab = {
+                                        selectedTab = 0
+                                        flashSubTab = 0
+                                        wirelessPort = AdbProtocol.DEFAULT_WIRELESS_ADB_PORT.toString()
+                                        showWirelessPanel = true
+                                    },
+                                    onOpenExternalUrl = { url -> openExternalUrl(url) },
+                                    formatBytes = ::formatBytes
+                                )
+                            }
+
+                            else -> {
+                                PayloadDumperCard(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    payloadResult = payloadResult,
+                                    onPickPayloadSource = { payloadSourcePicker.launch(arrayOf("*/*")) },
+                                    onExtractPayloadPartition = { part ->
+                                        pendingPayloadPartition = part
+                                        payloadExtractSaveLauncher.launch("${part.name}.img")
+                                    },
+                                    formatBytes = ::formatBytes
+                                )
+                                FirmwareParsersAndChecksumsCard(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    parsedPackageReport = parsedPackageReport,
+                                    onPickFirmwareOrKernelPackage = { otgPackageInspectPicker.launch(arrayOf("*/*")) },
+                                    onExtractPacEntry = { pacItem ->
+                                        val srcUri = parsedPackageUri
+                                        if (srcUri != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                progressFraction = 0.25f
+                                                progressLabel = "استخراج ${pacItem.fileName} از .pac..."
+                                                try {
+                                                    val savedPath = withContext(Dispatchers.IO) {
+                                                        MultiAppToolboxEngine.extractUnisocPacEntry(
+                                                            context = this@MainActivity,
+                                                            pacUri = srcUri,
+                                                            entry = pacItem
+                                                        )
+                                                    }
+                                                    progressFraction = 1f
+                                                    isStatusError = false
+                                                    statusMessage = "${pacItem.fileName} در $savedPath ذخیره شد ✅"
+                                                    addLog("PAC Extract ✅: $savedPath")
+                                                } catch (e: Exception) {
+                                                    addLog("PAC Extract Error: ${e.message}")
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "PAC Extract Error"
+                                                } finally {
+                                                    progressFraction = 0f
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    checksumReport = fileChecksumReport,
+                                    onPickFileForChecksum = { checksumFilePicker.launch(arrayOf("*/*")) },
+                                    usbDescriptorReport = usbDescriptorReport,
+                                    onInspectAttachedUsbDescriptors = {
+                                        refreshUsbDevices()
+                                        val list = NativeUsbCore.listAttachedDevices(usbManager)
+                                        if (list.isEmpty()) {
+                                            usbDescriptorReport = "هیچ دستگاه یا مبدل USB/OTG متصلی شناسایی نشد."
+                                            isStatusError = true
+                                            statusMessage = usbDescriptorReport
+                                        } else {
+                                            val reportText = list.joinToString("\n\n") { dev ->
+                                                NativeUsbCore.describeUsbDescriptors(dev)
+                                            }
+                                            usbDescriptorReport = reportText
+                                            isStatusError = false
+                                            statusMessage = "مشخصات سخت‌افزاری ${list.size} دستگاه USB خوانده شد ✅"
+                                            addLog("USB Descriptors:\n$reportText")
+                                        }
+                                    },
+                                    formatBytes = ::formatBytes
+                                )
+                            }
                             }
                         }
-                    )
+                    }
 
-                    1 -> AdbFastbootTab(
-                        usbStatusHeader = {
-                            UsbConnectionCard(
+                    1 -> Column(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .verticalScroll(adbScrollStates[adbToolsSubTab.coerceIn(0, 3)]),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        UsbConnectionCard(
+                            s = s,
+                            enhancedSpeed = enhancedSpeed,
+                            onBrowseUsbFlash = { safFolderPicker.launch(null) }
+                        )
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            listOf(
+                                0 to (if (currentLanguage.isRtl) "ADB و Fastboot" else "ADB & Fastboot"),
+                                1 to (if (currentLanguage.isRtl) "مانیتور زنده و Logcat" else "Live Monitor & Logcat"),
+                                2 to (if (currentLanguage.isRtl) "نصب APK و عیب‌یابی" else "Apps, Debloat & Diag"),
+                                3 to (if (currentLanguage.isRtl) "PeerLink و ترمینال" else "PeerLink & Terminal")
+                            ).forEach { (idx, label) ->
+                                SubSectionButton(
+                                    title = label,
+                                    selected = adbToolsSubTab == idx,
+                                    onClick = { adbToolsSubTab = idx },
+                                    modifier = Modifier.width(138.dp)
+                                )
+                            }
+                        }
+
+                        KeepAliveInlineSwitch(
+                            selectedKey = adbToolsSubTab.coerceIn(0, 3),
+                            keys = listOf(0, 1, 2, 3),
+                            modifier = Modifier.fillMaxWidth()
+                        ) { aSubKey ->
+                            when (aSubKey) {
+                            0 -> AdbFastbootTab(
                                 s = s,
-                                enhancedSpeed = enhancedSpeed,
-                                onBrowseUsbFlash = { safFolderPicker.launch(null) }
-                            )
-                        },
-                        s = s,
                         adbMode = adbModeState,
                         adbCommand = adbCommand,
                         onAdbCommandChange = { adbCommand = it },
@@ -4209,21 +5151,732 @@ class MainActivity : ComponentActivity() {
                                 } finally {
                                     FlashForegroundService.stop(this@MainActivity)
                                     resetOperationCancellation()
-                                    isBusy = false
+                            isBusy = false
                                 }
                             }
                         }
                     )
 
-                    2 -> {
-                        val targetProfile = remember(activeAdb?.banner, fastbootInfo, samAtInfo) {
-                            CustomRomRecoveryEngine.buildTargetProfile(
-                                adbBanner = activeAdb?.banner.orEmpty(),
-                                fastbootProduct = fastbootInfo?.product.orEmpty(),
-                                fastbootSlot = fastbootInfo?.currentSlot.orEmpty(),
-                                samModel = samAtInfo?.model.orEmpty()
-                            )
+                            1 -> {
+                                OtgLiveMonitorAndEcosystemSection(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    targetAdbReady = activeAdb != null,
+                                    screenshotBytes = otgScreenshotBytes,
+                                    targetTelemetryText = otgTelemetryText,
+                                    onCaptureScreenAndTelemetry = {
+                                        val adb = activeAdb
+                                        if (adb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val (png, telem) = withContext(Dispatchers.IO) {
+                                                        val cap = adb.captureScreenshotPng { addLog(it) }
+                                                        val info = runCatching { adb.readLiveTargetTelemetry() }.getOrDefault("")
+                                                        cap to info
+                                                    }
+                                                    otgScreenshotBytes = png
+                                                    otgTelemetryText = telem
+                                                    isStatusError = false
+                                                    statusMessage = "اسکرین‌شات زنده صفحه گوشی مقصد گرفته شد ✅"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Screenshot Error"
+                                                    addLog("Screenshot Error: ${e.message}")
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onSaveScreenshotToPictures = {
+                                        val png = otgScreenshotBytes
+                                        if (png != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val savedPath = withContext(Dispatchers.IO) {
+                                                        MultiAppToolboxEngine.saveScreenshotPng(this@MainActivity, png)
+                                                    }
+                                                    isStatusError = false
+                                                    statusMessage = "تصویر در $savedPath ذخیره شد ✅"
+                                                    addLog("Screenshot Saved ✅: $savedPath")
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Save Screenshot Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onSendRemoteInput = { inputArgs ->
+                                        val adb = activeAdb
+                                        if (adb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val out = withContext(Dispatchers.IO) {
+                                                        adb.sendRemoteInput(inputArgs)
+                                                    }
+                                                    isStatusError = false
+                                                    statusMessage = out
+                                                    addLog("Remote Input [$inputArgs]: $out")
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Remote Input Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    logcatText = otgLogcatText,
+                                    logcatPriority = otgLogcatPriority,
+                                    onLogcatPriorityChange = { otgLogcatPriority = it },
+                                    logcatFilter = otgLogcatFilter,
+                                    onLogcatFilterChange = { otgLogcatFilter = it },
+                                    onRefreshLogcat = {
+                                        val adb = activeAdb
+                                        if (adb != null) {
+                                            val prio = otgLogcatPriority
+                                            val flt = otgLogcatFilter
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val txt = withContext(Dispatchers.IO) {
+                                                        adb.readLogcatSnapshot(minPriority = prio, tagOrKeywordFilter = flt)
+                                                    }
+                                                    otgLogcatText = txt
+                                                    isStatusError = false
+                                                    statusMessage = "لاگ زنده Logcat (*:$prio) خوانده شد ✅"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Logcat Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onClearLogcat = {
+                                        val adb = activeAdb
+                                        if (adb != null) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val res = withContext(Dispatchers.IO) { adb.clearLogcat() }
+                                                    otgLogcatText = ""
+                                                    isStatusError = false
+                                                    statusMessage = res
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Clear Logcat Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onExportLogcat = {
+                                        val txt = otgLogcatText
+                                        if (txt.isNotBlank()) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val path = withContext(Dispatchers.IO) {
+                                                        MultiAppToolboxEngine.saveLogcatText(this@MainActivity, txt)
+                                                    }
+                                                    isStatusError = false
+                                                    statusMessage = "فایل Logcat در $path ذخیره شد ✅"
+                                                    addLog("Logcat Exported ✅: $path")
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Export Logcat Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
+                            2 -> {
+                                ProTargetScopeCard(
+                                    isFa = currentLanguage.isRtl,
+                                    onTargetOtg = proTargetOtg,
+                                    onTargetOtgChange = { proTargetOtg = it }
+                                )
+                                SplitApkAndDebloaterCard(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    debloatPackages = debloatPackages,
+                                    onInstallSplitBundle = { splitApkBundlePicker.launch(arrayOf("*/*")) },
+                                    onScanPackages = { includeSys, query ->
+                                        scope.launch {
+                                            isBusy = true
+                                            try {
+                                                val list = withContext(Dispatchers.IO) {
+                                                    AppManagerAndKnoxEngine.listPackagesForDebloat(
+                                                        context = this@MainActivity,
+                                                        onTargetOtg = proTargetOtg,
+                                                        includeSystem = includeSys,
+                                                        filterText = query,
+                                                        rootGranted = rootStatusState.isGranted,
+                                                        activeAdb = activeAdb
+                                                    )
+                                                }
+                                                debloatPackages = list
+                                                isStatusError = false
+                                                statusMessage = "${list.size} پکیج بارگذاری شد ✅"
+                                            } catch (e: Exception) {
+                                                isStatusError = true
+                                                statusMessage = e.message ?: "Package Scan Error"
+                                            } finally {
+                                                isBusy = false
+                                            }
+                                        }
+                                    },
+                                    onDebloatPackage = { pkgName ->
+                                        scope.launch {
+                                            isBusy = true
+                                            try {
+                                                val msg = withContext(Dispatchers.IO) {
+                                                    AppManagerAndKnoxEngine.debloatPackageSafe(
+                                                        context = this@MainActivity,
+                                                        onTargetOtg = proTargetOtg,
+                                                        packageName = pkgName,
+                                                        rootGranted = rootStatusState.isGranted,
+                                                        activeAdb = activeAdb,
+                                                        onLog = { addLog(it) }
+                                                    )
+                                                }
+                                                debloatPackages = debloatPackages.map {
+                                                    if (it.packageName == pkgName) it.copy(disabled = true) else it
+                                                }
+                                                isStatusError = false
+                                                statusMessage = msg
+                                            } catch (e: Exception) {
+                                                isStatusError = true
+                                                statusMessage = e.message ?: "Debloat Error"
+                                            } finally {
+                                                isBusy = false
+                                            }
+                                        }
+                                    },
+                                    onRestorePackage = { pkgName ->
+                                        scope.launch {
+                                            isBusy = true
+                                            try {
+                                                val msg = withContext(Dispatchers.IO) {
+                                                    AppManagerAndKnoxEngine.restoreDebloatedPackage(
+                                                        context = this@MainActivity,
+                                                        onTargetOtg = proTargetOtg,
+                                                        packageName = pkgName,
+                                                        rootGranted = rootStatusState.isGranted,
+                                                        activeAdb = activeAdb,
+                                                        onLog = { addLog(it) }
+                                                    )
+                                                }
+                                                debloatPackages = debloatPackages.map {
+                                                    if (it.packageName == pkgName) it.copy(disabled = false) else it
+                                                }
+                                                isStatusError = false
+                                                statusMessage = msg
+                                            } catch (e: Exception) {
+                                                isStatusError = true
+                                                statusMessage = e.message ?: "Restore Error"
+                                            } finally {
+                                                isBusy = false
+                                            }
+                                        }
+                                    }
+                                )
+                                ShopDiagnosticsCard(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    shopDiagReport = shopDiagReport,
+                                    onRunShopDiagnostics = {
+                                        scope.launch {
+                                            isBusy = true
+                                            try {
+                                                val report = withContext(Dispatchers.IO) {
+                                                    DiagnosticsAndMacrosEngine.runShopHardwareDiagnostics(
+                                                        context = this@MainActivity,
+                                                        onTargetOtg = proTargetOtg,
+                                                        rootGranted = rootStatusState.isGranted,
+                                                        activeAdb = activeAdb,
+                                                        onLog = { addLog(it) }
+                                                    )
+                                                }
+                                                shopDiagReport = report
+                                                isStatusError = false
+                                                statusMessage = "گزارش جامع سلامت سخت‌افزار آماده شد ✅"
+                                            } catch (e: Exception) {
+                                                isStatusError = true
+                                                statusMessage = e.message ?: "Diagnostics Error"
+                                            } finally {
+                                                isBusy = false
+                                            }
+                                        }
+                                    }
+                                )
+                            }
+
+                            else -> {
+                                PeerLinkSection(
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    operationMode = peerOperationMode,
+                                    onOperationModeChange = { nextMode ->
+                                        peerOperationMode = nextMode
+                                        peerLocalIpList = PeerLinkEngine.getLocalIpv4Addresses()
+                                        if (nextMode != AppOperationMode.TARGET_LISTENER && peerListenerActive) {
+                                            runCatching { peerLinkServerRef?.stop() }
+                                            peerLinkServerRef = null
+                                            peerListenerActive = false
+                                        }
+                                    },
+                                    targetAdbReady = activeAdb != null,
+                                    listenerActive = peerListenerActive,
+                                    listenerPort = PeerLinkEngine.DEFAULT_TCP_PORT,
+                                    listenerPin = peerListenerPin,
+                                    localIpList = peerLocalIpList,
+                                    allowRemoteControl = peerAllowRemoteControl,
+                                    onAllowRemoteControlChange = { peerAllowRemoteControl = it },
+                                    onRegeneratePin = { peerListenerPin = PeerLinkEngine.generateDefaultPin() },
+                                    onToggleListener = {
+                                        if (peerListenerActive) {
+                                            runCatching { peerLinkServerRef?.stop() }
+                                            peerLinkServerRef = null
+                                            peerListenerActive = false
+                                            isStatusError = false
+                                            statusMessage = "سرور PeerLink متوقف شد."
+                                        } else {
+                                            peerLocalIpList = PeerLinkEngine.getLocalIpv4Addresses()
+                                            val srv = PeerLinkEngine.PeerLinkServer(
+                                                context = this@MainActivity,
+                                                appVersion = APP_VERSION_LABEL,
+                                                port = PeerLinkEngine.DEFAULT_TCP_PORT,
+                                                pinProvider = { peerListenerPin },
+                                                allowRemoteControlProvider = { peerAllowRemoteControl },
+                                                rootGrantedProvider = { rootStatusState.isGranted },
+                                                shizukuReadyProvider = { shizukuStatusState.isReady },
+                                                onLog = { addLog(it) },
+                                                onFileReceived = { rf ->
+                                                    runOnUiThread {
+                                                        peerReceivedFiles.add(0, rf)
+                                                        val qType = RootEngine.classifyQueueFile(rf.fileName)
+                                                        val libCat = when {
+                                                            rf.fileName.endsWith(".img", ignoreCase = true) -> LibraryArtifactCategory.RECOVERY
+                                                            rf.fileName.contains("magisk", ignoreCase = true) -> LibraryArtifactCategory.ROOT_MAGISK
+                                                            else -> LibraryArtifactCategory.CUSTOM_ROM
+                                                        }
+                                                        val newLibItem = DownloadedLibraryItem(
+                                                            id = rf.id,
+                                                            fileName = rf.fileName,
+                                                            uriString = rf.uriString,
+                                                            savedPathLabel = rf.savedPathLabel,
+                                                            sizeBytes = rf.sizeBytes,
+                                                            sha256 = rf.sha256,
+                                                            category = libCat,
+                                                            codename = rf.codename,
+                                                            downloadedAtMs = rf.receivedAtMs
+                                                        )
+                                                        val updatedLib = listOf(newLibItem) + downloadedLibraryItems.filterNot { it.id == rf.id }
+                                                        downloadedLibraryItems = updatedLib
+                                                        FirmwareLibraryEngine.saveDownloadedItems(this@MainActivity, updatedLib)
+                                                        if (rf.autoQueued) {
+                                                            queueItems.add(
+                                                                MultiFlashQueueItem(
+                                                                    id = "peerq_${rf.receivedAtMs}_${rf.fileName}",
+                                                                    uri = Uri.parse(rf.uriString),
+                                                                    name = rf.fileName,
+                                                                    size = rf.sizeBytes,
+                                                                    type = qType,
+                                                                    enabled = true
+                                                                )
+                                                            )
+                                                        }
+                                                        isStatusError = false
+                                                        statusMessage = "${rf.fileName} از گوشی مقابل دریافت و به صف اضافه شد ✅"
+                                                    }
+                                                },
+                                                onRemoteCommand = { cmdDesc ->
+                                                    runOnUiThread { addLog("Peer Remote: $cmdDesc") }
+                                                }
+                                            )
+                                            try {
+                                                srv.start()
+                                                peerLinkServerRef = srv
+                                                peerListenerActive = true
+                                                isStatusError = false
+                                                statusMessage = "سرور PeerLink روشن شد (PIN: $peerListenerPin) ✅"
+                                            } catch (e: Exception) {
+                                                isStatusError = true
+                                                statusMessage = e.message ?: "Peer Server Start Error"
+                                            }
+                                        }
+                                    },
+                                    receivedFiles = peerReceivedFiles,
+                                    onOpenQueueTab = {
+                                        selectedTab = 2
+                                        rootToolkitSubTab = 0
+                                    },
+                                    discoveredPeers = peerDiscoveredPeers,
+                                    isScanningPeers = peerIsScanning,
+                                    onScanPeers = {
+                                        if (!peerIsScanning) {
+                                            peerIsScanning = true
+                                            scope.launch {
+                                                try {
+                                                    val found = withContext(Dispatchers.IO) {
+                                                        PeerLinkEngine.discoverPeersOnLan(2500)
+                                                    }
+                                                    peerDiscoveredPeers = found
+                                                    isStatusError = false
+                                                    statusMessage = if (found.isEmpty()) {
+                                                        "دستگاهی با PeerLink روشن در این شبکه یافت نشد."
+                                                    } else {
+                                                        "${found.size} گوشی متصل با OTG FlashTool پیدا شد ✅"
+                                                    }
+                                                } finally {
+                                                    peerIsScanning = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    peerHostInput = peerHostInput,
+                                    onPeerHostInputChange = { peerHostInput = it },
+                                    peerPortInput = peerPortInput,
+                                    onPeerPortInputChange = { peerPortInput = it },
+                                    peerPinInput = peerPinInput,
+                                    onPeerPinInputChange = { peerPinInput = it },
+                                    connectedPeerInfo = peerConnectedInfo,
+                                    onConnectPeer = {
+                                        val host = peerHostInput.trim()
+                                        val port = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
+                                        val pin = peerPinInput.trim()
+                                        if (host.isNotEmpty()) {
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val info = withContext(Dispatchers.IO) {
+                                                        PeerLinkEngine.connectAndFetchPeerInfo(host, port, pin)
+                                                    }
+                                                    peerConnectedInfo = info
+                                                    isStatusError = false
+                                                    statusMessage = "متصل شد به ${info.brand} ${info.model} (${info.codename}) ✅"
+                                                    addLog("PeerLink Paired ✅: ${info.brand} ${info.model} (${info.codename})")
+                                                } catch (e: Exception) {
+                                                    peerConnectedInfo = null
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Peer Connect Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onDisconnectPeer = {
+                                        peerConnectedInfo = null
+                                        peerShellOutput = ""
+                                    },
+                                    onLoadPeerCodenameInLibrary = { info ->
+                                        val peerProfile = DeviceSpecProfile(
+                                            source = com.otgflashtool.app.tools.DeviceProfileSource.USB_TARGET,
+                                            brand = info.brand,
+                                            model = info.model,
+                                            codename = info.codename,
+                                            socOrBoard = "PeerLink (${info.abiLabel})",
+                                            is64Bit = info.is64Bit,
+                                            ramGb = 6f,
+                                            androidSdk = info.sdkInt,
+                                            isAb = info.isAb,
+                                            trebleSupported = info.sdkInt >= 26,
+                                            partitionLayoutHint = if (info.isAb) "A/B (PeerLink)" else "A-only (PeerLink)"
+                                        )
+                                        selectedTab = 0
+                                        flashSubTab = 3
+                                        if (!isFetchingLibrary) {
+                                            isFetchingLibrary = true
+                                            scope.launch {
+                                                try {
+                                                    val items = withContext(Dispatchers.IO) {
+                                                        FirmwareLibraryEngine.fetchLibraryDownloads(peerProfile) { addLog(it) }
+                                                    }
+                                                    libraryArtifacts = items
+                                                    isStatusError = false
+                                                    statusMessage = "کتابخانه [${info.codename}]: ${items.size} فایل یافت شد ✅"
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Library Fetch Error"
+                                                } finally {
+                                                    isFetchingLibrary = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    enabledQueueCount = queueItems.count { it.enabled },
+                                    onPickAndSendFileToPeer = {
+                                        if (peerConnectedInfo == null) {
+                                            isStatusError = true
+                                            statusMessage = "ابتدا به گوشی دوم متصل شوید."
+                                        } else {
+                                            peerFileBeamPicker.launch(arrayOf("*/*"))
+                                        }
+                                    },
+                                    onSendEnabledQueueToPeer = {
+                                        val peer = peerConnectedInfo
+                                        val enabled = queueItems.filter { it.enabled }
+                                        if (peer != null && enabled.isNotEmpty()) {
+                                            val targetHost = peerHostInput.trim().ifBlank { peer.hostIp }
+                                            val targetPort = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
+                                            val targetPin = peerPinInput.trim()
+                                            scope.launch {
+                                                isBusy = true
+                                                progressFraction = 0.02f
+                                                progressLabel = "ارسال صف (${enabled.size} فایل)..."
+                                                try {
+                                                    withContext(Dispatchers.IO) {
+                                                        for ((idx, item) in enabled.withIndex()) {
+                                                            PeerLinkEngine.pushFileToPeer(
+                                                                context = this@MainActivity,
+                                                                host = targetHost,
+                                                                port = targetPort,
+                                                                pin = targetPin,
+                                                                uri = item.uri,
+                                                                fileName = item.name,
+                                                                fileSize = item.size,
+                                                                codename = peer.codename,
+                                                                autoAddQueue = true,
+                                                                onProgress = { sent, tot ->
+                                                                    val stepFrac = if (tot > 0L) sent.toFloat() / tot.toFloat() else 0f
+                                                                    val overall = ((idx.toFloat() + stepFrac) / enabled.size.toFloat()).coerceIn(0.01f, 1f)
+                                                                    runOnUiThread {
+                                                                        progressFraction = overall
+                                                                        progressLabel = "[${idx + 1}/${enabled.size}] ${item.name}"
+                                                                    }
+                                                                }
+                                                            )
+                                                            addLog("Peer Queue [${idx + 1}/${enabled.size}] ✅: ${item.name}")
+                                                        }
+                                                    }
+                                                    progressFraction = 1f
+                                                    isStatusError = false
+                                                    statusMessage = "تمام ${enabled.size} فایل صف به گوشی مقابل منتقل شد ✅"
+                                                } catch (e: Exception) {
+                                                    addLog("Peer Queue Beam Error: ${e.message}")
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Peer Queue Error"
+                                                } finally {
+                                                    progressFraction = 0f
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onSendRemoteRebootToPeer = { rTarget ->
+                                        val peer = peerConnectedInfo
+                                        if (peer != null) {
+                                            val targetHost = peerHostInput.trim().ifBlank { peer.hostIp }
+                                            val targetPort = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
+                                            val targetPin = peerPinInput.trim()
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val msg = withContext(Dispatchers.IO) {
+                                                        PeerLinkEngine.sendRemoteReboot(targetHost, targetPort, targetPin, rTarget)
+                                                    }
+                                                    isStatusError = false
+                                                    statusMessage = msg
+                                                    addLog("Peer Remote Reboot: $msg")
+                                                } catch (e: Exception) {
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Peer Remote Reboot Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    peerShellOutput = peerShellOutput,
+                                    onSendRemoteShellToPeer = { cmd ->
+                                        val peer = peerConnectedInfo
+                                        if (peer != null) {
+                                            val targetHost = peerHostInput.trim().ifBlank { peer.hostIp }
+                                            val targetPort = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
+                                            val targetPin = peerPinInput.trim()
+                                            scope.launch {
+                                                isBusy = true
+                                                try {
+                                                    val out = withContext(Dispatchers.IO) {
+                                                        PeerLinkEngine.sendRemoteShell(targetHost, targetPort, targetPin, cmd)
+                                                    }
+                                                    peerShellOutput = out
+                                                    isStatusError = false
+                                                    addLog("Peer Shell [$cmd]:\n$out")
+                                                } catch (e: Exception) {
+                                                    peerShellOutput = e.message ?: "Error"
+                                                    isStatusError = true
+                                                    statusMessage = e.message ?: "Peer Shell Error"
+                                                } finally {
+                                                    isBusy = false
+                                                }
+                                            }
+                                        }
+                                    },
+                                    onExportSelfApk = {
+                                        scope.launch {
+                                            isBusy = true
+                                            try {
+                                                val exported = withContext(Dispatchers.IO) {
+                                                    PeerLinkEngine.exportSelfApkToDownloads(this@MainActivity, APP_VERSION_LABEL)
+                                                }
+                                                isStatusError = false
+                                                statusMessage = "APK در ${exported.second} ذخیره شد؛ به گوشی دوم بفرستید و نصب کنید ✅"
+                                                addLog("Self APK Exported ✅: ${exported.second}")
+                                            } catch (e: Exception) {
+                                                isStatusError = true
+                                                statusMessage = e.message ?: "Export APK Error"
+                                            } finally {
+                                                isBusy = false
+                                            }
+                                        }
+                                    },
+                                    onInstallSelfViaOtgAdb = {
+                                        val adb = activeAdb
+                                        if (adb != null) {
+                                            val srcApkFile = File(applicationInfo.sourceDir)
+                                            if (!srcApkFile.exists()) {
+                                                isStatusError = true
+                                                statusMessage = "فایل APK برنامه در دسترس نیست."
+                                            } else {
+                                                scope.launch {
+                                                    isBusy = true
+                                                    progressFraction = 0.1f
+                                                    progressLabel = "نصب OTG FlashTool روی گوشی دوم..."
+                                                    try {
+                                                        val res = withContext(Dispatchers.IO) {
+                                                            adb.installApk(
+                                                                resolver = contentResolver,
+                                                                uri = Uri.fromFile(srcApkFile),
+                                                                fileName = "OTGFlashTool-$APP_VERSION_LABEL.apk",
+                                                                fileSize = srcApkFile.length(),
+                                                                onLog = { addLog(it) },
+                                                                onProgress = { sent, tot ->
+                                                                    val frac = if (tot > 0L) (sent.toFloat() / tot.toFloat()).coerceIn(0.05f, 1f) else 0.5f
+                                                                    runOnUiThread { progressFraction = frac }
+                                                                }
+                                                            )
+                                                        }
+                                                        progressFraction = 1f
+                                                        isStatusError = false
+                                                        statusMessage = "نصب روی گوشی دوم: ${res.trim()} ✅"
+                                                    } catch (e: Exception) {
+                                                        isStatusError = true
+                                                        statusMessage = e.message ?: "OTG APK Install Error"
+                                                    } finally {
+                                                        progressFraction = 0f
+                                                        isBusy = false
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    formatBytes = ::formatBytes
+                                )
+
+                                TerminalEmulatorSection(
+                                    isFa = currentLanguage.isRtl,
+                                    sessions = terminalSessions.toList(),
+                                    activeSessionId = activeTerminalSessionId,
+                                    targetAdbReady = activeAdb != null,
+                                    hasHostRoot = rootStatusState.isGranted || shizukuStatusState.isRootMode,
+                                    shizukuReady = shizukuStatusState.isReady,
+                                    macros = terminalMacros,
+                                    onSelectSession = { activeTerminalSessionId = it },
+                                    onCreateSession = {
+                                        terminalSeqCounter += 1
+                                        val newId = "sess_$terminalSeqCounter"
+                                        terminalSessions.add(
+                                            TerminalSessionState(
+                                                id = newId,
+                                                title = "Term $terminalSeqCounter",
+                                                mode = TerminalTransportMode.HOST_SHELL,
+                                                cwd = TerminalEmulatorEngine.defaultCwd(this@MainActivity),
+                                                lines = TerminalEmulatorEngine.initialBannerLines(this@MainActivity, currentLanguage.isRtl)
+                                            )
+                                        )
+                                        activeTerminalSessionId = newId
+                                    },
+                                    onCloseSession = { sid ->
+                                        if (terminalSessions.size > 1) {
+                                            TerminalEmulatorEngine.cancelSession(sid)
+                                            terminalSessions.removeAll { it.id == sid }
+                                            if (activeTerminalSessionId == sid && terminalSessions.isNotEmpty()) {
+                                                activeTerminalSessionId = terminalSessions.last().id
+                                            }
+                                        }
+                                    },
+                                    onChangeSessionMode = { sid, newMode ->
+                                        val idx = terminalSessions.indexOfFirst { it.id == sid }
+                                        if (idx >= 0) {
+                                            val s0 = terminalSessions[idx]
+                                            val defaultDir = if (newMode == TerminalTransportMode.TARGET_ADB_OTG) "/" else TerminalEmulatorEngine.defaultCwd(this@MainActivity)
+                                            terminalSessions[idx] = s0.copy(mode = newMode, cwd = defaultDir)
+                                        }
+                                    },
+                                    onRunCommand = { sid, cmd ->
+                                        runTerminalCmdInSession(sid, cmd, forcedMode = null)
+                                    },
+                                    onClearSession = { sid ->
+                                        val idx = terminalSessions.indexOfFirst { it.id == sid }
+                                        if (idx >= 0) {
+                                            terminalSessions[idx] = terminalSessions[idx].copy(
+                                                lines = TerminalEmulatorEngine.initialBannerLines(this@MainActivity, currentLanguage.isRtl)
+                                            )
+                                        }
+                                    },
+                                    onCancelSession = { sid ->
+                                        TerminalEmulatorEngine.cancelSession(sid)
+                                        val idx = terminalSessions.indexOfFirst { it.id == sid }
+                                        if (idx >= 0) {
+                                            val cur = terminalSessions[idx]
+                                            terminalSessions[idx] = cur.copy(
+                                                isRunning = false,
+                                                lines = (cur.lines + TerminalLine("^C (Interrupted)", TerminalLineKind.STDERR)).takeLast(500)
+                                            )
+                                        }
+                                    },
+                                    onRunMacro = { sid, macro ->
+                                        runTerminalCmdInSession(sid, macro.command, forcedMode = macro.mode)
+                                    },
+                                    onSaveMacro = { name, cmd, mode ->
+                                        val next = terminalMacros + TerminalMacro(
+                                            id = "m_${System.currentTimeMillis()}",
+                                            name = name,
+                                            command = cmd,
+                                            mode = mode
+                                        )
+                                        terminalMacros = next
+                                        DiagnosticsAndMacrosEngine.saveMacros(this@MainActivity, next)
+                                        isStatusError = false
+                                        statusMessage = "ماکرو «$name» ذخیره شد ✅"
+                                    },
+                                    onDeleteMacro = { macroId ->
+                                        val next = terminalMacros.filterNot { it.id == macroId }
+                                        terminalMacros = next
+                                        DiagnosticsAndMacrosEngine.saveMacros(this@MainActivity, next)
+                                    }
+                                )
+                            }
+                            }
                         }
+                    }
+
+                    2 -> {
                         val targetLabel = when {
                             activeAdb != null -> "ADB (${adbModeState.ifBlank { activeAdb?.adbMode.orEmpty() }})"
                             activeFastboot != null -> "Fastboot (${fastbootInfo?.product?.ifBlank { "ready" } ?: "ready"})"
@@ -4498,399 +6151,6 @@ class MainActivity : ComponentActivity() {
                                     } finally {
                                         FlashForegroundService.stop(this@MainActivity)
                                         resetOperationCancellation()
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            hostSpecProfile = hostSpecProfile,
-                            usbTargetSpecProfile = targetProfile,
-                            onlineCheckResult = onlineCheckResult,
-                            isCheckingOnlineAvail = isCheckingOnlineAvail,
-                            libraryArtifacts = libraryArtifacts,
-                            isFetchingLibrary = isFetchingLibrary,
-                            downloadedLibraryItems = downloadedLibraryItems,
-                            onCheckOnlineAvailability = { codename ->
-                                if (!isCheckingOnlineAvail) {
-                                    isCheckingOnlineAvail = true
-                                    scope.launch {
-                                        try {
-                                            val res = withContext(Dispatchers.IO) {
-                                                CustomRomRecoveryEngine.probeOnlineAvailability(codename)
-                                            }
-                                            onlineCheckResult = res
-                                            addLog("Online check [$codename]: TWRP=${res.twrpOfficial} · OFox=${res.orangeFoxOfficial} · Lineage=${res.lineageOfficial}")
-                                        } finally {
-                                            isCheckingOnlineAvail = false
-                                        }
-                                    }
-                                }
-                            },
-                            onFetchLibraryArtifacts = { profile ->
-                                if (!isFetchingLibrary) {
-                                    isFetchingLibrary = true
-                                    scope.launch {
-                                        try {
-                                            val items = withContext(Dispatchers.IO) {
-                                                FirmwareLibraryEngine.fetchLibraryDownloads(profile) { addLog(it) }
-                                            }
-                                            libraryArtifacts = items
-                                            addLog("کتابخانه دانلود [${profile.codename}]: ${items.size} فایل پیدا شد ✅")
-                                        } catch (e: Exception) {
-                                            addLog("Library Fetch Error: ${e.message}")
-                                        } finally {
-                                            isFetchingLibrary = false
-                                        }
-                                    }
-                                }
-                            },
-                            onDownloadLibraryArtifact = { artifact, codename ->
-                                if (!isBusy) {
-                                    scope.launch {
-                                        resetOperationCancellation()
-                                        isBusy = true
-                                        isStatusError = false
-                                        progressFraction = 0.02f
-                                        progressLabel = "دانلود ${artifact.fileName}..."
-                                        statusMessage = "در حال دانلود ${artifact.fileName}..."
-                                        FlashForegroundService.update(
-                                            this@MainActivity,
-                                            "Download: ${artifact.fileName}",
-                                            s.notifFlashKeepConnected,
-                                            1
-                                        )
-                                        var lastPct = -1
-                                        try {
-                                            val saved = withContext(Dispatchers.IO) {
-                                                FirmwareLibraryEngine.downloadArtifactToDevice(
-                                                    context = this@MainActivity,
-                                                    artifact = artifact,
-                                                    codename = codename,
-                                                    onLog = { addLog(it) },
-                                                    onProgress = { dl, tot ->
-                                                        val frac = if (tot > 0L) (dl.toFloat() / tot.toFloat()).coerceIn(0.01f, 1f) else 0.25f
-                                                        val pct = (frac * 100f).toInt().coerceIn(0, 100)
-                                                        if (pct != lastPct) {
-                                                            lastPct = pct
-                                                            FlashForegroundService.update(
-                                                                this@MainActivity,
-                                                                "Download: ${artifact.fileName} ($pct%)",
-                                                                s.notifFlashKeepConnected,
-                                                                pct
-                                                            )
-                                                        }
-                                                        runOnUiThread {
-                                                            progressFraction = frac
-                                                            progressLabel = "${formatBytes(dl)} / ${formatBytes(tot)}"
-                                                        }
-                                                    },
-                                                    isCancelled = { operationCancelled }
-                                                )
-                                            }
-                                            val updated = listOf(saved) + downloadedLibraryItems.filterNot {
-                                                it.fileName == saved.fileName && it.codename == saved.codename
-                                            }
-                                            downloadedLibraryItems = updated
-                                            FirmwareLibraryEngine.saveDownloadedItems(this@MainActivity, updated)
-                                            progressFraction = 1f
-                                            progressLabel = "تکمیل شد ✅"
-                                            isStatusError = false
-                                            statusMessage = "${saved.fileName} دانلود و تایید شد ✅"
-                                        } catch (_: CancellationException) {
-                                            isStatusError = false
-                                            statusMessage = s.operationCancelledMsg
-                                        } catch (e: Exception) {
-                                            addLog("Download Error: ${e.message}")
-                                            isStatusError = true
-                                            statusMessage = e.message ?: "Download Error"
-                                        } finally {
-                                            FlashForegroundService.stop(this@MainActivity)
-                                            resetOperationCancellation()
-                                            isBusy = false
-                                        }
-                                    }
-                                }
-                            },
-                            onAddDownloadedToQueue = { item ->
-                                val qType = if (item.fileName.endsWith(".img", ignoreCase = true) ||
-                                    item.fileName.endsWith(".tar", ignoreCase = true)
-                                ) {
-                                    item.category.suggestedQueueType
-                                } else {
-                                    RootEngine.classifyQueueFile(item.fileName)
-                                }
-                                queueItems.add(
-                                    MultiFlashQueueItem(
-                                        id = "lib_${System.currentTimeMillis()}_${item.fileName}",
-                                        uri = Uri.parse(item.uriString),
-                                        name = item.fileName,
-                                        size = item.sizeBytes,
-                                        type = qType,
-                                        enabled = true
-                                    )
-                                )
-                                rootToolkitSubTab = 3
-                                isStatusError = false
-                                statusMessage = "${item.fileName} به صف فلش چندگانه اضافه شد ✅"
-                                addLog("Library -> Multi-Queue: ${item.fileName}")
-                            },
-                            onRemoveDownloadedItem = { itemId ->
-                                val updated = downloadedLibraryItems.filterNot { it.id == itemId }
-                                downloadedLibraryItems = updated
-                                FirmwareLibraryEngine.saveDownloadedItems(this@MainActivity, updated)
-                            },
-                            onOpenWirelessNoOtgTab = {
-                                selectedTab = 0
-                                wirelessPort = AdbProtocol.DEFAULT_WIRELESS_ADB_PORT.toString()
-                                showWirelessPanel = true
-                            },
-                            onOpenExternalUrl = { url -> openExternalUrl(url) },
-                            selectedBrandProfile = selectedBrandProfile,
-                            onSelectBrandProfile = { selectedBrandProfile = it },
-                            lowLevelProbeResult = lowLevelProbeResult,
-                            fastbootAllVars = fastbootAllVars,
-                            onReadFastbootAllVars = {
-                                val fb = activeFastboot ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val vars = withContext(Dispatchers.IO) {
-                                            fb.readAllVariables { addLog(it) }
-                                        }
-                                        fastbootAllVars = vars
-                                        isStatusError = false
-                                        statusMessage = "getvar:all کامل شد (${vars.size} متغیر) ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "getvar:all Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            brandPackageResult = brandPackageResult,
-                            brandPackageSteps = brandPackageSteps,
-                            onPickBrandPackage = { brandPackagePicker.launch(arrayOf("*/*")) },
-                            onClearBrandPackage = {
-                                brandPackageUri = null
-                                brandPackageResult = null
-                                brandPackageSteps = emptyList()
-                            },
-                            onToggleBrandPackageStep = { stepId, checked ->
-                                brandPackageSteps = brandPackageSteps.map {
-                                    if (it.id == stepId) it.copy(enabled = checked) else it
-                                }
-                            },
-                            onFlashBrandPackage = {
-                                val fb = activeFastboot ?: return@RootAndToolkitTab
-                                val pkgUri = brandPackageUri ?: return@RootAndToolkitTab
-                                val snapshot = brandPackageSteps.toList()
-                                scope.launch {
-                                    resetOperationCancellation()
-                                    isBusy = true
-                                    progressFraction = 0.02f
-                                    progressLabel = "شروع فلش پکیج برند..."
-                                    FlashForegroundService.update(
-                                        this@MainActivity,
-                                        "Multi-Brand Fastboot Flash",
-                                        s.notifFlashKeepConnected,
-                                        1
-                                    )
-                                    var lastPct = -1
-                                    try {
-                                        val doneCount = withContext(Dispatchers.IO) {
-                                            UniversalBrandProtocol.flashPackageStepsOverOtg(
-                                                resolver = contentResolver,
-                                                archiveUri = pkgUri,
-                                                steps = snapshot,
-                                                fastboot = fb,
-                                                cacheDir = cacheDir,
-                                                onLog = { addLog(it) },
-                                                onProgress = { idx, totalSteps, sent, totalBytes, lbl ->
-                                                    val stepFrac = if (totalBytes > 0L) sent.toFloat() / totalBytes.toFloat() else 0f
-                                                    val overall = ((idx.toFloat() + stepFrac) / maxOf(1, totalSteps).toFloat()).coerceIn(0.01f, 1f)
-                                                    val pct = (overall * 100f).toInt().coerceIn(0, 100)
-                                                    if (pct != lastPct) {
-                                                        lastPct = pct
-                                                        FlashForegroundService.update(
-                                                            this@MainActivity,
-                                                            "[${idx + 1}/$totalSteps] $lbl",
-                                                            s.notifFlashKeepConnected,
-                                                            pct
-                                                        )
-                                                    }
-                                                    runOnUiThread {
-                                                        if (!operationCancelled) {
-                                                            progressFraction = overall
-                                                            progressLabel = "[${idx + 1}/$totalSteps] $lbl"
-                                                        }
-                                                    }
-                                                },
-                                                isCancelled = { operationCancelled }
-                                            )
-                                        }
-                                        progressFraction = 1f
-                                        isStatusError = false
-                                        statusMessage = "پکیج برند با موفقیت فلش شد ($doneCount مرحله ✅)"
-                                    } catch (_: CancellationException) {
-                                        addLog(s.operationCancelledMsg)
-                                        progressFraction = 0f
-                                        statusMessage = s.operationCancelledMsg
-                                    } catch (e: Exception) {
-                                        addLog("Brand Package Flash Error: ${e.message}")
-                                        progressFraction = 0f
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Brand Flash Error"
-                                    } finally {
-                                        FlashForegroundService.stop(this@MainActivity)
-                                        resetOperationCancellation()
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onRunBrandOemCommand = { cmd ->
-                                val fb = activeFastboot ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        addLog("fastboot > $cmd")
-                                        val res = withContext(Dispatchers.IO) {
-                                            fb.sendCommand(cmd, timeoutMs = 25000)
-                                        }
-                                        res.infoLines.forEach { addLog("INFO: $it") }
-                                        if (res.status == "OKAY") {
-                                            isStatusError = false
-                                            statusMessage = "OKAY: ${res.message.ifBlank { cmd }}"
-                                            addLog("OKAY (${res.message})")
-                                        } else {
-                                            isStatusError = true
-                                            statusMessage = "${res.status}: ${res.message}"
-                                            addLog("${res.status}: ${res.message}")
-                                        }
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Fastboot OEM Error"
-                                        addLog("Fastboot OEM Error: ${e.message}")
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            huaweiFbInfo = huaweiFbInfo,
-                            huaweiUpdateEntries = huaweiUpdateEntries,
-                            huaweiUpdateFileName = huaweiUpdateFileName,
-                            onReadHuaweiFastbootInfo = {
-                                val fb = activeFastboot ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val info = withContext(Dispatchers.IO) {
-                                            HuaweiHonorProtocol.readFastbootHuaweiInfo(fb) { addLog(it) }
-                                        }
-                                        huaweiFbInfo = info
-                                        isStatusError = false
-                                        statusMessage = "اطلاعات Huawei/Honor خوانده شد: ${info.model.ifBlank { "OK" }}"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Huawei Fastboot Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onSendHuaweiUnlockCode = { code, relock ->
-                                val fb = activeFastboot ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val res = withContext(Dispatchers.IO) {
-                                            HuaweiHonorProtocol.sendHuaweiUnlockCode(fb, code, relock) { addLog(it) }
-                                        }
-                                        isStatusError = false
-                                        statusMessage = res
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Huawei Unlock Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onPickHuaweiUpdateApp = { huaweiUpdatePicker.launch(arrayOf("*/*")) },
-                            onExtractHuaweiEntry = { entry ->
-                                pendingHuaweiExtractEntry = entry
-                                huaweiExtractCreateLauncher.launch("${entry.fastbootPartitionHint}.img")
-                            },
-                            onSendHuaweiEntryToFastboot = { entry ->
-                                val fb = activeFastboot ?: return@RootAndToolkitTab
-                                val srcUri = huaweiUpdateUri ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    resetOperationCancellation()
-                                    isBusy = true
-                                    progressFraction = 0.05f
-                                    progressLabel = "استخراج و فلش ${entry.fastbootPartitionHint}..."
-                                    FlashForegroundService.update(
-                                        this@MainActivity,
-                                        "Huawei Flash ${entry.fastbootPartitionHint}",
-                                        s.notifFlashKeepConnected,
-                                        1
-                                    )
-                                    try {
-                                        val tempImg = java.io.File(cacheDir, "hw_part_${entry.fastbootPartitionHint}.img")
-                                        withContext(Dispatchers.IO) {
-                                            try {
-                                                HuaweiHonorProtocol.extractEntryToUri(
-                                                    resolver = contentResolver,
-                                                    sourceUri = srcUri,
-                                                    entry = entry,
-                                                    destUri = Uri.fromFile(tempImg),
-                                                    onProgress = { d, t ->
-                                                        val f = if (t > 0L) (d.toFloat() / t.toFloat()) * 0.45f else 0.2f
-                                                        runOnUiThread { progressFraction = f.coerceIn(0.02f, 0.45f) }
-                                                    }
-                                                )
-                                                fb.flashUri(
-                                                    resolver = contentResolver,
-                                                    partition = entry.fastbootPartitionHint,
-                                                    uri = Uri.fromFile(tempImg),
-                                                    fileName = tempImg.name,
-                                                    fileSize = tempImg.length(),
-                                                    onLog = { addLog(it) },
-                                                    onProgress = { sent, tot ->
-                                                        val f = 0.45f + (sent.toFloat() / maxOf(tot, 1L)) * 0.55f
-                                                        runOnUiThread { progressFraction = f.coerceIn(0.45f, 1f) }
-                                                    },
-                                                    isCancelled = { operationCancelled }
-                                                )
-                                            } finally {
-                                                runCatching { tempImg.delete() }
-                                            }
-                                        }
-                                        progressFraction = 1f
-                                        isStatusError = false
-                                        statusMessage = "پارتیشن ${entry.fastbootPartitionHint} هواوی فلش شد ✅"
-                                    } catch (e: Exception) {
-                                        addLog("Huawei Fastboot Flash Error: ${e.message}")
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Huawei Flash Error"
-                                    } finally {
-                                        FlashForegroundService.stop(this@MainActivity)
-                                        resetOperationCancellation()
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onHuaweiAdbShortcut = { mode ->
-                                val adb = activeAdb ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        withContext(Dispatchers.IO) { adb.reboot(mode) }
-                                        isStatusError = false
-                                        statusMessage = "دستور انتقال هواوی به $mode ارسال شد ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Huawei ADB Error"
-                                    } finally {
                                         isBusy = false
                                     }
                                 }
@@ -5416,14 +6676,6 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            payloadResult = payloadResult,
-                            onPickPayloadSource = {
-                                payloadSourcePicker.launch(arrayOf("*/*"))
-                            },
-                            onExtractPayloadPartition = { part ->
-                                pendingPayloadPartition = part
-                                payloadExtractSaveLauncher.launch("${part.name}.img")
-                            },
                             vitalBackupSummary = vitalBackupSummary,
                             onRunVitalBackup = {
                                 scope.launch {
@@ -5454,216 +6706,7 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            edlStorageReport = edlStorageReport,
-                            edlRawSteps = edlRawSteps,
-                            mtkScatterParts = mtkScatterParts,
-                            onUploadFirehose = {
-                                if (activeBinding?.protocol != DetectedProtocol.EDL_9008) {
-                                    isStatusError = true
-                                    statusMessage = "ابتدا گوشی را در حالت Qualcomm EDL 9008 (05C6:9008) متصل کنید."
-                                } else {
-                                    edlFirehosePicker.launch(arrayOf("*/*"))
-                                }
-                            },
-                            onProbeFirehoseStorage = { memType ->
-                                val binding = activeBinding
-                                if (binding == null || binding.protocol != DetectedProtocol.EDL_9008) {
-                                    isStatusError = true
-                                    statusMessage = "دستگاه در حالت EDL 9008 متصل نیست."
-                                } else {
-                                    scope.launch {
-                                        isBusy = true
-                                        try {
-                                            val report = withContext(Dispatchers.IO) {
-                                                ChipsetUnbrickEngine.firehoseConfigureAndProbeStorage(
-                                                    binding = binding,
-                                                    memoryType = memType,
-                                                    onLog = { addLog(it) }
-                                                )
-                                            }
-                                            edlStorageReport = report
-                                            isStatusError = false
-                                            statusMessage = "اطلاعات حافظه Firehose دریافت شد ✅"
-                                        } catch (e: Exception) {
-                                            isStatusError = true
-                                            statusMessage = e.message ?: "Firehose Probe Error"
-                                        } finally {
-                                            isBusy = false
-                                        }
-                                    }
-                                }
-                            },
-                            onPickRawProgramXml = {
-                                edlRawProgramPicker.launch(arrayOf("*/*"))
-                            },
-                            onSyncMtkBrom = {
-                                val binding = activeBinding
-                                if (binding == null || binding.protocol != DetectedProtocol.MTK_BROM) {
-                                    isStatusError = true
-                                    statusMessage = "ابتدا گوشی MediaTek را در حالت BROM / Preloader متصل کنید."
-                                } else {
-                                    scope.launch {
-                                        isBusy = true
-                                        try {
-                                            val info = withContext(Dispatchers.IO) {
-                                                ChipsetUnbrickEngine.bromSyncAndInspect(
-                                                    binding = binding,
-                                                    onLog = { addLog(it) }
-                                                )
-                                            }
-                                            edlStorageReport = info
-                                            isStatusError = false
-                                            statusMessage = "همگام‌سازی MTK BROM / Preloader انجام شد ✅"
-                                        } catch (e: Exception) {
-                                            isStatusError = true
-                                            statusMessage = e.message ?: "MTK BROM Error"
-                                        } finally {
-                                            isBusy = false
-                                        }
-                                    }
-                                }
-                            },
-                            onRebootMtkPreloader = {
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val resMsg = withContext(Dispatchers.IO) {
-                                            val adb = activeAdb
-                                            val fb = activeFastboot
-                                            when {
-                                                proTargetOtg && adb != null -> {
-                                                    addLog("OTG ADB -> reboot preloader...")
-                                                    adb.reboot("preloader")
-                                                    "دستور ریبوت به MTK Preloader از طریق OTG ADB ارسال شد ✅"
-                                                }
-                                                proTargetOtg && fb != null -> {
-                                                    addLog("OTG Fastboot -> oem reboot-preloader...")
-                                                    val r1 = fb.sendCommand("oem reboot-preloader")
-                                                    if (r1.status != "OKAY") {
-                                                        val r2 = fb.sendCommand("reboot-preloader")
-                                                        if (r2.status != "OKAY") {
-                                                            throw IllegalStateException(
-                                                                r2.message.ifBlank { r1.message.ifBlank { "بوت‌لودر ریبوت Preloader را پشتیبانی نکرد." } }
-                                                            )
-                                                        }
-                                                    }
-                                                    "دستور ریبوت به MTK Preloader در Fastboot اجرا شد ✅"
-                                                }
-                                                !proTargetOtg && (rootStatusState.isGranted || shizukuStatusState.isRootMode) -> {
-                                                    val hMode = com.otgflashtool.app.tools.HybridTargetScope.HOST_LOCAL
-                                                    HybridRecoveryEngine.executePowerAction(
-                                                        context = this@MainActivity,
-                                                        scope = hMode,
-                                                        target = com.otgflashtool.app.tools.HybridPowerTarget.MTK_PRELOADER,
-                                                        rootGranted = rootStatusState.isGranted,
-                                                        activeAdb = null,
-                                                        activeFastboot = null,
-                                                        onLog = { addLog(it) }
-                                                    )
-                                                }
-                                                proTargetOtg -> throw IllegalStateException("ابتدا گوشی دوم (MediaTek) را در حالت ADB یا Fastboot متصل کنید.")
-                                                else -> throw IllegalStateException("برای ریبوت این گوشی به Preloader، ابتدا Root Opt-In یا Shizuku Root را فعال کنید.")
-                                            }
-                                        }
-                                        isStatusError = false
-                                        statusMessage = resMsg
-                                    } catch (e: Exception) {
-                                        addLog("MTK Preloader Reboot error: ${e.message}")
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "MTK Preloader Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onPickMtkScatter = {
-                                mtkScatterPicker.launch(arrayOf("*/*"))
-                            },
-                            debloatPackages = debloatPackages,
-                            onInstallSplitBundle = {
-                                splitApkBundlePicker.launch(arrayOf("*/*"))
-                            },
-                            onScanPackages = { includeSys, query ->
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val list = withContext(Dispatchers.IO) {
-                                            AppManagerAndKnoxEngine.listPackagesForDebloat(
-                                                context = this@MainActivity,
-                                                onTargetOtg = proTargetOtg,
-                                                includeSystem = includeSys,
-                                                filterText = query,
-                                                rootGranted = rootStatusState.isGranted,
-                                                activeAdb = activeAdb
-                                            )
-                                        }
-                                        debloatPackages = list
-                                        isStatusError = false
-                                        statusMessage = "${list.size} پکیج بارگذاری شد ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Package Scan Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onDebloatPackage = { pkgName ->
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val msg = withContext(Dispatchers.IO) {
-                                            AppManagerAndKnoxEngine.debloatPackageSafe(
-                                                context = this@MainActivity,
-                                                onTargetOtg = proTargetOtg,
-                                                packageName = pkgName,
-                                                rootGranted = rootStatusState.isGranted,
-                                                activeAdb = activeAdb,
-                                                onLog = { addLog(it) }
-                                            )
-                                        }
-                                        debloatPackages = debloatPackages.map {
-                                            if (it.packageName == pkgName) it.copy(disabled = true) else it
-                                        }
-                                        isStatusError = false
-                                        statusMessage = msg
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Debloat Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onRestorePackage = { pkgName ->
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val msg = withContext(Dispatchers.IO) {
-                                            AppManagerAndKnoxEngine.restoreDebloatedPackage(
-                                                context = this@MainActivity,
-                                                onTargetOtg = proTargetOtg,
-                                                packageName = pkgName,
-                                                rootGranted = rootStatusState.isGranted,
-                                                activeAdb = activeAdb,
-                                                onLog = { addLog(it) }
-                                            )
-                                        }
-                                        debloatPackages = debloatPackages.map {
-                                            if (it.packageName == pkgName) it.copy(disabled = false) else it
-                                        }
-                                        isStatusError = false
-                                        statusMessage = msg
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Restore Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
                             bootloopDiagnosis = bootloopDiagnosis,
-                            shopDiagReport = shopDiagReport,
                             onRunBootloopAnalyzer = {
                                 scope.launch {
                                     isBusy = true
@@ -5686,556 +6729,6 @@ class MainActivity : ComponentActivity() {
                                     } finally {
                                         isBusy = false
                                     }
-                                }
-                            },
-                            onRunShopDiagnostics = {
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val report = withContext(Dispatchers.IO) {
-                                            DiagnosticsAndMacrosEngine.runShopHardwareDiagnostics(
-                                                context = this@MainActivity,
-                                                onTargetOtg = proTargetOtg,
-                                                rootGranted = rootStatusState.isGranted,
-                                                activeAdb = activeAdb,
-                                                onLog = { addLog(it) }
-                                            )
-                                        }
-                                        shopDiagReport = report
-                                        isStatusError = false
-                                        statusMessage = "گزارش جامع سلامت سخت‌افزار آماده شد ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Diagnostics Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            peerOperationMode = peerOperationMode,
-                            onPeerOperationModeChange = { nextMode ->
-                                peerOperationMode = nextMode
-                                peerLocalIpList = PeerLinkEngine.getLocalIpv4Addresses()
-                                if (nextMode != AppOperationMode.TARGET_LISTENER && peerListenerActive) {
-                                    runCatching { peerLinkServerRef?.stop() }
-                                    peerLinkServerRef = null
-                                    peerListenerActive = false
-                                }
-                            },
-                            peerListenerActive = peerListenerActive,
-                            peerListenerPort = PeerLinkEngine.DEFAULT_TCP_PORT,
-                            peerListenerPin = peerListenerPin,
-                            peerLocalIpList = peerLocalIpList,
-                            peerAllowRemoteControl = peerAllowRemoteControl,
-                            onPeerAllowRemoteControlChange = { peerAllowRemoteControl = it },
-                            onPeerRegeneratePin = {
-                                peerListenerPin = PeerLinkEngine.generateDefaultPin()
-                            },
-                            onPeerToggleListener = {
-                                if (peerListenerActive) {
-                                    runCatching { peerLinkServerRef?.stop() }
-                                    peerLinkServerRef = null
-                                    peerListenerActive = false
-                                    isStatusError = false
-                                    statusMessage = "سرور PeerLink متوقف شد."
-                                } else {
-                                    peerLocalIpList = PeerLinkEngine.getLocalIpv4Addresses()
-                                    val srv = PeerLinkEngine.PeerLinkServer(
-                                        context = this@MainActivity,
-                                        appVersion = APP_VERSION_LABEL,
-                                        port = PeerLinkEngine.DEFAULT_TCP_PORT,
-                                        pinProvider = { peerListenerPin },
-                                        allowRemoteControlProvider = { peerAllowRemoteControl },
-                                        rootGrantedProvider = { rootStatusState.isGranted },
-                                        shizukuReadyProvider = { shizukuStatusState.isReady },
-                                        onLog = { addLog(it) },
-                                        onFileReceived = { rf ->
-                                            runOnUiThread {
-                                                peerReceivedFiles.add(0, rf)
-                                                val qType = RootEngine.classifyQueueFile(rf.fileName)
-                                                val libCat = when {
-                                                    rf.fileName.endsWith(".img", ignoreCase = true) -> LibraryArtifactCategory.RECOVERY
-                                                    rf.fileName.contains("magisk", ignoreCase = true) -> LibraryArtifactCategory.ROOT_MAGISK
-                                                    else -> LibraryArtifactCategory.CUSTOM_ROM
-                                                }
-                                                val newLibItem = DownloadedLibraryItem(
-                                                    id = rf.id,
-                                                    fileName = rf.fileName,
-                                                    uriString = rf.uriString,
-                                                    savedPathLabel = rf.savedPathLabel,
-                                                    sizeBytes = rf.sizeBytes,
-                                                    sha256 = rf.sha256,
-                                                    category = libCat,
-                                                    codename = rf.codename,
-                                                    downloadedAtMs = rf.receivedAtMs
-                                                )
-                                                val updatedLib = listOf(newLibItem) + downloadedLibraryItems.filterNot { it.id == rf.id }
-                                                downloadedLibraryItems = updatedLib
-                                                FirmwareLibraryEngine.saveDownloadedItems(this@MainActivity, updatedLib)
-                                                if (rf.autoQueued) {
-                                                    queueItems.add(
-                                                        MultiFlashQueueItem(
-                                                            id = "peerq_${rf.receivedAtMs}_${rf.fileName}",
-                                                            uri = Uri.parse(rf.uriString),
-                                                            name = rf.fileName,
-                                                            size = rf.sizeBytes,
-                                                            type = qType,
-                                                            enabled = true
-                                                        )
-                                                    )
-                                                }
-                                                isStatusError = false
-                                                statusMessage = "${rf.fileName} از گوشی مقابل دریافت و به صف اضافه شد ✅"
-                                            }
-                                        },
-                                        onRemoteCommand = { cmdDesc ->
-                                            runOnUiThread {
-                                                addLog("Peer Remote: $cmdDesc")
-                                            }
-                                        }
-                                    )
-                                    try {
-                                        srv.start()
-                                        peerLinkServerRef = srv
-                                        peerListenerActive = true
-                                        isStatusError = false
-                                        statusMessage = "سرور PeerLink روشن شد (PIN: $peerListenerPin) ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Peer Server Start Error"
-                                    }
-                                }
-                            },
-                            peerReceivedFiles = peerReceivedFiles,
-                            peerDiscoveredPeers = peerDiscoveredPeers,
-                            peerIsScanning = peerIsScanning,
-                            onPeerScanPeers = {
-                                if (!peerIsScanning) {
-                                    peerIsScanning = true
-                                    scope.launch {
-                                        try {
-                                            val found = withContext(Dispatchers.IO) {
-                                                PeerLinkEngine.discoverPeersOnLan(2500)
-                                            }
-                                            peerDiscoveredPeers = found
-                                            isStatusError = false
-                                            statusMessage = if (found.isEmpty()) {
-                                                "دستگاهی با PeerLink روشن در این شبکه یافت نشد."
-                                            } else {
-                                                "${found.size} گوشی متصل با OTG FlashTool پیدا شد ✅"
-                                            }
-                                        } finally {
-                                            peerIsScanning = false
-                                        }
-                                    }
-                                }
-                            },
-                            peerHostInput = peerHostInput,
-                            onPeerHostInputChange = { peerHostInput = it },
-                            peerPortInput = peerPortInput,
-                            onPeerPortInputChange = { peerPortInput = it },
-                            peerPinInput = peerPinInput,
-                            onPeerPinInputChange = { peerPinInput = it },
-                            peerConnectedInfo = peerConnectedInfo,
-                            onPeerConnect = {
-                                val host = peerHostInput.trim()
-                                val port = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
-                                val pin = peerPinInput.trim()
-                                if (host.isEmpty()) return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val info = withContext(Dispatchers.IO) {
-                                            PeerLinkEngine.connectAndFetchPeerInfo(host, port, pin)
-                                        }
-                                        peerConnectedInfo = info
-                                        isStatusError = false
-                                        statusMessage = "متصل شد به ${info.brand} ${info.model} (${info.codename}) ✅"
-                                        addLog("PeerLink Paired ✅: ${info.brand} ${info.model} (${info.codename})")
-                                    } catch (e: Exception) {
-                                        peerConnectedInfo = null
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Peer Connect Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onPeerDisconnect = {
-                                peerConnectedInfo = null
-                                peerShellOutput = ""
-                            },
-                            onPeerLoadCodenameInLibrary = { info ->
-                                val peerProfile = DeviceSpecProfile(
-                                    source = com.otgflashtool.app.tools.DeviceProfileSource.USB_TARGET,
-                                    brand = info.brand,
-                                    model = info.model,
-                                    codename = info.codename,
-                                    socOrBoard = "PeerLink (${info.abiLabel})",
-                                    is64Bit = info.is64Bit,
-                                    ramGb = 6f,
-                                    androidSdk = info.sdkInt,
-                                    isAb = info.isAb,
-                                    trebleSupported = info.sdkInt >= 26,
-                                    partitionLayoutHint = if (info.isAb) "A/B (PeerLink)" else "A-only (PeerLink)"
-                                )
-                                rootToolkitSubTab = 4
-                                if (!isFetchingLibrary) {
-                                    isFetchingLibrary = true
-                                    scope.launch {
-                                        try {
-                                            val items = withContext(Dispatchers.IO) {
-                                                FirmwareLibraryEngine.fetchLibraryDownloads(peerProfile) { addLog(it) }
-                                            }
-                                            libraryArtifacts = items
-                                            isStatusError = false
-                                            statusMessage = "کتابخانه [${info.codename}]: ${items.size} فایل یافت شد ✅"
-                                        } catch (e: Exception) {
-                                            isStatusError = true
-                                            statusMessage = e.message ?: "Library Fetch Error"
-                                        } finally {
-                                            isFetchingLibrary = false
-                                        }
-                                    }
-                                }
-                            },
-                            onPeerPickAndSendFile = {
-                                if (peerConnectedInfo == null) {
-                                    isStatusError = true
-                                    statusMessage = "ابتدا به گوشی دوم متصل شوید."
-                                } else {
-                                    peerFileBeamPicker.launch(arrayOf("*/*"))
-                                }
-                            },
-                            onPeerSendEnabledQueue = {
-                                val peer = peerConnectedInfo ?: return@RootAndToolkitTab
-                                val enabled = queueItems.filter { it.enabled }
-                                if (enabled.isEmpty()) return@RootAndToolkitTab
-                                val targetHost = peerHostInput.trim().ifBlank { peer.hostIp }
-                                val targetPort = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
-                                val targetPin = peerPinInput.trim()
-                                scope.launch {
-                                    isBusy = true
-                                    progressFraction = 0.02f
-                                    progressLabel = "ارسال صف (${enabled.size} فایل)..."
-                                    try {
-                                        withContext(Dispatchers.IO) {
-                                            for ((idx, item) in enabled.withIndex()) {
-                                                PeerLinkEngine.pushFileToPeer(
-                                                    context = this@MainActivity,
-                                                    host = targetHost,
-                                                    port = targetPort,
-                                                    pin = targetPin,
-                                                    uri = item.uri,
-                                                    fileName = item.name,
-                                                    fileSize = item.size,
-                                                    codename = peer.codename,
-                                                    autoAddQueue = true,
-                                                    onProgress = { sent, tot ->
-                                                        val stepFrac = if (tot > 0L) sent.toFloat() / tot.toFloat() else 0f
-                                                        val overall = ((idx.toFloat() + stepFrac) / enabled.size.toFloat()).coerceIn(0.01f, 1f)
-                                                        runOnUiThread {
-                                                            progressFraction = overall
-                                                            progressLabel = "[${idx + 1}/${enabled.size}] ${item.name}"
-                                                        }
-                                                    }
-                                                )
-                                                addLog("Peer Queue [${idx + 1}/${enabled.size}] ✅: ${item.name}")
-                                            }
-                                        }
-                                        progressFraction = 1f
-                                        isStatusError = false
-                                        statusMessage = "تمام ${enabled.size} فایل صف به گوشی مقابل منتقل شد ✅"
-                                    } catch (e: Exception) {
-                                        addLog("Peer Queue Beam Error: ${e.message}")
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Peer Queue Error"
-                                    } finally {
-                                        progressFraction = 0f
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onPeerSendRemoteReboot = { rTarget ->
-                                val peer = peerConnectedInfo ?: return@RootAndToolkitTab
-                                val targetHost = peerHostInput.trim().ifBlank { peer.hostIp }
-                                val targetPort = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
-                                val targetPin = peerPinInput.trim()
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val msg = withContext(Dispatchers.IO) {
-                                            PeerLinkEngine.sendRemoteReboot(targetHost, targetPort, targetPin, rTarget)
-                                        }
-                                        isStatusError = false
-                                        statusMessage = msg
-                                        addLog("Peer Remote Reboot: $msg")
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Peer Remote Reboot Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            peerShellOutput = peerShellOutput,
-                            onPeerSendRemoteShell = { cmd ->
-                                val peer = peerConnectedInfo ?: return@RootAndToolkitTab
-                                val targetHost = peerHostInput.trim().ifBlank { peer.hostIp }
-                                val targetPort = peerPortInput.trim().toIntOrNull() ?: PeerLinkEngine.DEFAULT_TCP_PORT
-                                val targetPin = peerPinInput.trim()
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val out = withContext(Dispatchers.IO) {
-                                            PeerLinkEngine.sendRemoteShell(targetHost, targetPort, targetPin, cmd)
-                                        }
-                                        peerShellOutput = out
-                                        isStatusError = false
-                                        addLog("Peer Shell [$cmd]:\n$out")
-                                    } catch (e: Exception) {
-                                        peerShellOutput = e.message ?: "Error"
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Peer Shell Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onPeerExportSelfApk = {
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val exported = withContext(Dispatchers.IO) {
-                                            PeerLinkEngine.exportSelfApkToDownloads(this@MainActivity, APP_VERSION_LABEL)
-                                        }
-                                        isStatusError = false
-                                        statusMessage = "APK در ${exported.second} ذخیره شد؛ به گوشی دوم بفرستید و نصب کنید ✅"
-                                        addLog("Self APK Exported ✅: ${exported.second}")
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Export APK Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onPeerInstallSelfViaOtgAdb = {
-                                val adb = activeAdb ?: return@RootAndToolkitTab
-                                val srcApkFile = File(applicationInfo.sourceDir)
-                                if (!srcApkFile.exists()) {
-                                    isStatusError = true
-                                    statusMessage = "فایل APK برنامه در دسترس نیست."
-                                    return@RootAndToolkitTab
-                                }
-                                scope.launch {
-                                    isBusy = true
-                                    progressFraction = 0.1f
-                                    progressLabel = "نصب OTG FlashTool روی گوشی دوم..."
-                                    try {
-                                        val res = withContext(Dispatchers.IO) {
-                                            adb.installApk(
-                                                resolver = contentResolver,
-                                                uri = Uri.fromFile(srcApkFile),
-                                                fileName = "OTGFlashTool-$APP_VERSION_LABEL.apk",
-                                                fileSize = srcApkFile.length(),
-                                                onLog = { addLog(it) },
-                                                onProgress = { sent, tot ->
-                                                    val frac = if (tot > 0L) (sent.toFloat() / tot.toFloat()).coerceIn(0.05f, 1f) else 0.5f
-                                                    runOnUiThread { progressFraction = frac }
-                                                }
-                                            )
-                                        }
-                                        progressFraction = 1f
-                                        isStatusError = false
-                                        statusMessage = "نصب روی گوشی دوم: ${res.trim()} ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "OTG APK Install Error"
-                                    } finally {
-                                        progressFraction = 0f
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            otgScreenshotBytes = otgScreenshotBytes,
-                            otgTelemetryText = otgTelemetryText,
-                            onCaptureOtgScreenAndTelemetry = {
-                                val adb = activeAdb ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val (png, telem) = withContext(Dispatchers.IO) {
-                                            val cap = adb.captureScreenshotPng { addLog(it) }
-                                            val info = runCatching { adb.readLiveTargetTelemetry() }.getOrDefault("")
-                                            cap to info
-                                        }
-                                        otgScreenshotBytes = png
-                                        otgTelemetryText = telem
-                                        isStatusError = false
-                                        statusMessage = "اسکرین‌شات زنده صفحه گوشی مقصد گرفته شد ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Screenshot Error"
-                                        addLog("Screenshot Error: ${e.message}")
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onSaveOtgScreenshot = {
-                                val png = otgScreenshotBytes ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val savedPath = withContext(Dispatchers.IO) {
-                                            MultiAppToolboxEngine.saveScreenshotPng(this@MainActivity, png)
-                                        }
-                                        isStatusError = false
-                                        statusMessage = "تصویر در $savedPath ذخیره شد ✅"
-                                        addLog("Screenshot Saved ✅: $savedPath")
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Save Screenshot Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onSendOtgRemoteInput = { inputArgs ->
-                                val adb = activeAdb ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val out = withContext(Dispatchers.IO) {
-                                            adb.sendRemoteInput(inputArgs)
-                                        }
-                                        isStatusError = false
-                                        statusMessage = out
-                                        addLog("Remote Input [$inputArgs]: $out")
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Remote Input Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            otgLogcatText = otgLogcatText,
-                            otgLogcatPriority = otgLogcatPriority,
-                            onOtgLogcatPriorityChange = { otgLogcatPriority = it },
-                            otgLogcatFilter = otgLogcatFilter,
-                            onOtgLogcatFilterChange = { otgLogcatFilter = it },
-                            onRefreshOtgLogcat = {
-                                val adb = activeAdb ?: return@RootAndToolkitTab
-                                val prio = otgLogcatPriority
-                                val flt = otgLogcatFilter
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val txt = withContext(Dispatchers.IO) {
-                                            adb.readLogcatSnapshot(minPriority = prio, tagOrKeywordFilter = flt)
-                                        }
-                                        otgLogcatText = txt
-                                        isStatusError = false
-                                        statusMessage = "لاگ زنده Logcat (*:$prio) خوانده شد ✅"
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Logcat Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onClearOtgLogcat = {
-                                val adb = activeAdb ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val res = withContext(Dispatchers.IO) { adb.clearLogcat() }
-                                        otgLogcatText = ""
-                                        isStatusError = false
-                                        statusMessage = res
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Clear Logcat Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            onExportOtgLogcat = {
-                                val txt = otgLogcatText
-                                if (txt.isBlank()) return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    try {
-                                        val path = withContext(Dispatchers.IO) {
-                                            MultiAppToolboxEngine.saveLogcatText(this@MainActivity, txt)
-                                        }
-                                        isStatusError = false
-                                        statusMessage = "فایل Logcat در $path ذخیره شد ✅"
-                                        addLog("Logcat Exported ✅: $path")
-                                    } catch (e: Exception) {
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "Export Logcat Error"
-                                    } finally {
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            parsedPackageReport = parsedPackageReport,
-                            onPickFirmwareOrKernelPackage = {
-                                otgPackageInspectPicker.launch(arrayOf("*/*"))
-                            },
-                            onExtractPacEntry = { pacItem ->
-                                val srcUri = parsedPackageUri ?: return@RootAndToolkitTab
-                                scope.launch {
-                                    isBusy = true
-                                    progressFraction = 0.25f
-                                    progressLabel = "استخراج ${pacItem.fileName} از .pac..."
-                                    try {
-                                        val savedPath = withContext(Dispatchers.IO) {
-                                            MultiAppToolboxEngine.extractUnisocPacEntry(
-                                                context = this@MainActivity,
-                                                pacUri = srcUri,
-                                                entry = pacItem
-                                            )
-                                        }
-                                        progressFraction = 1f
-                                        isStatusError = false
-                                        statusMessage = "${pacItem.fileName} در $savedPath ذخیره شد ✅"
-                                        addLog("PAC Extract ✅: $savedPath")
-                                    } catch (e: Exception) {
-                                        addLog("PAC Extract Error: ${e.message}")
-                                        isStatusError = true
-                                        statusMessage = e.message ?: "PAC Extract Error"
-                                    } finally {
-                                        progressFraction = 0f
-                                        isBusy = false
-                                    }
-                                }
-                            },
-                            fileChecksumReport = fileChecksumReport,
-                            onPickFileForChecksum = {
-                                checksumFilePicker.launch(arrayOf("*/*"))
-                            },
-                            usbDescriptorReport = usbDescriptorReport,
-                            onInspectAttachedUsbDescriptors = {
-                                refreshUsbDevices()
-                                val list = NativeUsbCore.listAttachedDevices(usbManager)
-                                if (list.isEmpty()) {
-                                    usbDescriptorReport = "هیچ دستگاه یا مبدل USB/OTG متصلی شناسایی نشد."
-                                    isStatusError = true
-                                    statusMessage = usbDescriptorReport
-                                } else {
-                                    val reportText = list.joinToString("\n\n") { dev ->
-                                        NativeUsbCore.describeUsbDescriptors(dev)
-                                    }
-                                    usbDescriptorReport = reportText
-                                    isStatusError = false
-                                    statusMessage = "مشخصات سخت‌افزاری ${list.size} دستگاه USB خوانده شد ✅"
-                                    addLog("USB Descriptors:\n$reportText")
                                 }
                             },
                             hostUnrootProbe = hostUnrootProbe,
@@ -6360,6 +6853,7 @@ class MainActivity : ComponentActivity() {
                                 scannedPartitions = emptyList()
                                 excludedPartitionKeys.clear()
                                 selectedTab = 0
+                                flashSubTab = 0
                                 isStatusError = false
                                 statusMessage = if (usePatchedAp) {
                                     "پکیج AP پچ‌شده + BL/CP/CSC در تب فلش بارگذاری شد ✅ (کلین اینستال رام رسمی روت‌شده آماده است!)"
@@ -6419,30 +6913,12 @@ class MainActivity : ComponentActivity() {
                                     }
                                 }
                             },
-                            onBridgeAction = { act ->
-                                when (act) {
-                                    InAppBridgeAction.OPEN_DOWNLOAD_MODE -> selectedTab = 0
-                                    InAppBridgeAction.OPEN_ADB_FASTBOOT,
-                                    InAppBridgeAction.OPEN_SAM_CSC -> selectedTab = 1
-                                    InAppBridgeAction.OPEN_HUAWEI_MODULE -> {
-                                        selectedTab = 2
-                                        rootToolkitSubTab = 5
-                                    }
-                                    InAppBridgeAction.OPEN_ROOT_QUEUE -> {
-                                        selectedTab = 2
-                                        rootToolkitSubTab = 3
-                                    }
-                                    InAppBridgeAction.OPEN_RECOVERY_ROM_FINDER -> {
-                                        selectedTab = 2
-                                        rootToolkitSubTab = 4
-                                    }
-                                }
-                            },
+                            onBridgeAction = ::handleBridgeAction,
                             formatBytes = ::formatBytes
                         )
                     }
 
-                    3 -> GuideTab(s = s)
+                    3 -> GuideTab(s = s, onBridgeAction = ::handleBridgeAction)
                     4 -> LogsTab(
                         s = s,
                         onOpenBugReport = { showBugReportDialog = true }
@@ -6468,7 +6944,113 @@ class MainActivity : ComponentActivity() {
                         onOpenRepo = { openExternalUrl(GITHUB_REPO_URL) },
                         onOpenReleases = { openExternalUrl(GITHUB_RELEASES_URL) }
                     )
+                    }
                 }
+            }
+        }
+    }
+
+    @Composable
+    private fun KeepAliveTabHost(
+        selectedKey: Int,
+        keys: List<Int>,
+        modifier: Modifier = Modifier,
+        content: @Composable (Int) -> Unit
+    ) {
+        val visited = remember { mutableStateMapOf<Int, Boolean>() }
+        visited[selectedKey] = true
+        val activeOrder = keys.filter { visited[it] == true }
+
+        Layout(
+            modifier = modifier,
+            content = {
+                activeOrder.forEach { tabKey ->
+                    key(tabKey) {
+                        Box(modifier = Modifier.fillMaxSize()) {
+                            content(tabKey)
+                        }
+                    }
+                }
+            }
+        ) { measurables, constraints ->
+            val activeIdx = activeOrder.indexOf(selectedKey)
+            val activePlaceable = if (activeIdx in measurables.indices) {
+                measurables[activeIdx].measure(constraints)
+            } else null
+            layout(constraints.maxWidth, constraints.maxHeight) {
+                activePlaceable?.placeRelative(0, 0)
+            }
+        }
+    }
+
+    @Composable
+    private fun OperationProgressBanner(
+        s: UiStrings,
+        isBusy: Boolean,
+        progressFraction: Float,
+        progressLabel: String,
+        cancelRequestedUi: Boolean,
+        onCancel: () -> Unit
+    ) {
+        if (progressFraction <= 0f && !isBusy) return
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = progressLabel.ifBlank { s.processing },
+                    fontSize = 12.sp,
+                    color = if (cancelRequestedUi) Color(0xFFFCA5A5) else Color(0xFFCBD5E1),
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(6.dp))
+                Text(
+                    text = "${(progressFraction * 100).toInt()}%",
+                    fontSize = 12.sp,
+                    fontFamily = FontFamily.Monospace,
+                    color = Color(0xFF60A5FA)
+                )
+                if (isBusy) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    OutlinedButton(
+                        onClick = onCancel,
+                        enabled = !cancelRequestedUi,
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                        modifier = Modifier.height(30.dp)
+                    ) {
+                        Icon(
+                            Icons.Default.Close,
+                            contentDescription = s.cancelBtn,
+                            tint = Color(0xFFFCA5A5),
+                            modifier = Modifier.size(14.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            text = s.cancelBtn,
+                            fontSize = 11.sp,
+                            color = Color(0xFFFCA5A5),
+                            maxLines = 1
+                        )
+                    }
+                }
+            }
+            if (progressFraction > 0f) {
+                LinearProgressIndicator(
+                    progress = { progressFraction.coerceIn(0f, 1f) },
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                )
+            } else {
+                LinearProgressIndicator(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(8.dp)
+                )
             }
         }
     }
@@ -6761,12 +7343,10 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                if (!connected && attachedDevices.isNotEmpty()) {
+                if (!connected && attachedDeviceSummaries.isNotEmpty()) {
                     HorizontalDivider(color = Color(0xFF1E293B))
-                    attachedDevices.forEach { dev ->
-                        val proto = NativeUsbCore.detectProtocol(dev)
-                        val driver = NativeUsbCore.describeDriver(dev)
-                        val isMassStorage = proto == DetectedProtocol.USB_MASS_STORAGE
+                    attachedDeviceSummaries.forEach { summary ->
+                        val isMassStorage = summary.protocol == DetectedProtocol.USB_MASS_STORAGE
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -6774,13 +7354,13 @@ class MainActivity : ComponentActivity() {
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = NativeUsbCore.describeDevice(dev),
+                                    text = summary.description,
                                     fontSize = 12.sp,
                                     fontFamily = FontFamily.Monospace,
                                     color = Color(0xFFE2E8F0)
                                 )
                                 Text(
-                                    text = "${s.usbDetectedProto(proto.name)} · ${driver.driverLabel}",
+                                    text = "${s.usbDetectedProto(summary.protocol.name)} · ${summary.driverLabel}",
                                     fontSize = 11.sp,
                                     color = if (isMassStorage) Color(0xFF34D399) else Color(0xFF60A5FA),
                                     maxLines = 2,
@@ -6793,7 +7373,7 @@ class MainActivity : ComponentActivity() {
                                     if (isMassStorage) {
                                         onBrowseUsbFlash()
                                     } else {
-                                        requestPermissionAndConnect(dev)
+                                        requestPermissionAndConnect(summary.device)
                                     }
                                 },
                                 enabled = !isBusy
@@ -6806,7 +7386,7 @@ class MainActivity : ComponentActivity() {
                             }
                         }
                     }
-                    if (attachedDevices.any { NativeUsbCore.detectProtocol(it) == DetectedProtocol.USB_MASS_STORAGE }) {
+                    if (attachedDeviceSummaries.any { it.protocol == DetectedProtocol.USB_MASS_STORAGE }) {
                         OutlinedButton(
                             onClick = onBrowseUsbFlash,
                             enabled = !isBusy,
@@ -7072,7 +7652,6 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun DownloadModeFourFileTab(
-        usbStatusHeader: @Composable () -> Unit,
         s: UiStrings,
         slotFiles: Map<String, PickedFile>,
         onBrowseUsbFlash: () -> Unit,
@@ -7112,8 +7691,8 @@ class MainActivity : ComponentActivity() {
     ) {
         val activeSlotCount = FIRMWARE_SLOTS.count { slotFiles[it.key]?.enabled == true }
         val dlReady = activeDownloadMode != null && !isBusy
-        val usbDownloadTargetsCount = attachedDevices.count {
-            NativeUsbCore.detectProtocol(it) == DetectedProtocol.DOWNLOAD_MODE
+        val usbDownloadTargetsCount = attachedDeviceSummaries.count {
+            it.protocol == DetectedProtocol.DOWNLOAD_MODE
         }
         var showAdvanced by remember { mutableStateOf(false) }
         val hasAbDevicePit = pitEntries.any {
@@ -7122,12 +7701,9 @@ class MainActivity : ComponentActivity() {
         }
 
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            usbStatusHeader()
             Card(
                 colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
                 shape = RoundedCornerShape(16.dp),
@@ -7750,7 +8326,6 @@ class MainActivity : ComponentActivity() {
 
     @Composable
     private fun AdbFastbootTab(
-        usbStatusHeader: @Composable () -> Unit,
         s: UiStrings,
         adbMode: String,
         adbCommand: String,
@@ -7832,12 +8407,9 @@ class MainActivity : ComponentActivity() {
         }
 
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+            modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            usbStatusHeader()
 
             if (isSideloadMode) {
                 Card(
@@ -9186,404 +9758,441 @@ class MainActivity : ComponentActivity() {
     }
 
     @Composable
-    private fun GuideTab(s: UiStrings) {
+    private fun GuideTab(
+        s: UiStrings,
+        onBridgeAction: (InAppBridgeAction) -> Unit
+    ) {
         var devGuideExpanded by remember { mutableStateOf(false) }
         var fullDlGuideExpanded by remember { mutableStateOf(false) }
+        var selectedDirectoryCategory by remember { mutableStateOf(RepairToolCategory.ALL) }
+        var directorySearch by remember { mutableStateOf("") }
+        val filteredTools = remember(selectedDirectoryCategory, directorySearch) {
+            RepairToolkitCatalog.filterTools(selectedDirectoryCategory, directorySearch)
+        }
+        val guideListState = rememberLazyListState()
 
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .verticalScroll(rememberScrollState()),
+        LazyColumn(
+            state = guideListState,
+            modifier = Modifier.fillMaxSize(),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            // Dedicated 0-to-100 Beginner Academy in one cohesive interactive section
-            BeginnerZeroToHundredSection(isRtl = currentLanguage.isRtl)
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFF2563EB).copy(alpha = 0.5f), RoundedCornerShape(16.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Text(
-                        text = s.guide1Title,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 15.sp,
-                        color = Color(0xFF60A5FA)
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(Color(0xFF0B1220), RoundedCornerShape(12.dp))
-                            .padding(12.dp)
-                    ) {
-                        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(
-                                text = s.guide1Host,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFF34D399),
-                                lineHeight = 20.sp
-                            )
-                            Text(
-                                text = s.guide1Target,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = Color(0xFFFBBF24),
-                                lineHeight = 20.sp
-                            )
-                        }
-                    }
-                    Text(
-                        text = s.guide1Note,
-                        fontSize = 12.sp,
-                        color = Color(0xFF94A3B8),
-                        lineHeight = 18.sp
-                    )
-                }
+            item(key = "beginner_0_to_100") {
+                BeginnerZeroToHundredSection(isRtl = currentLanguage.isRtl)
             }
 
-            // Section 2: Developer Options & USB Debugging recommendation
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            item(key = "guide_intro_1") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Color(0xFF2563EB).copy(alpha = 0.5f), RoundedCornerShape(16.dp))
                 ) {
-                    Text(text = s.guideDevTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                    Text(text = s.guideDevBody, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
-                }
-            }
-
-            // Separate expandable card with arrow for "How to enable Developer Options & USB Debugging"
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        if (devGuideExpanded) Color(0xFF10B981).copy(alpha = 0.65f) else Color(0xFF334155),
-                        RoundedCornerShape(16.dp)
-                    )
-                    .clickable { devGuideExpanded = !devGuideExpanded }
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = s.guideDevToggleTitle,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Color(0xFF34D399)
-                            )
-                            Text(
-                                text = s.guideDevToggleSubtitle,
-                                fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
+                        Text(
+                            text = s.guide1Title,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 15.sp,
+                            color = Color(0xFF60A5FA)
+                        )
                         Box(
                             modifier = Modifier
-                                .size(32.dp)
-                                .background(Color(0xFF1E293B), RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center
+                                .fillMaxWidth()
+                                .background(Color(0xFF0B1220), RoundedCornerShape(12.dp))
+                                .padding(12.dp)
                         ) {
-                            Icon(
-                                imageVector = if (devGuideExpanded) {
-                                    Icons.Default.KeyboardArrowUp
-                                } else {
-                                    Icons.Default.KeyboardArrowDown
-                                },
-                                contentDescription = null,
-                                tint = Color(0xFF34D399),
-                                modifier = Modifier.size(22.dp)
-                            )
+                            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                Text(
+                                    text = s.guide1Host,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFF34D399),
+                                    lineHeight = 20.sp
+                                )
+                                Text(
+                                    text = s.guide1Target,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = Color(0xFFFBBF24),
+                                    lineHeight = 20.sp
+                                )
+                            }
                         }
-                    }
-
-                    AnimatedVisibility(visible = devGuideExpanded) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HorizontalDivider(color = Color(0xFF1E293B))
-                            Text(
-                                text = s.guideDevSteps,
-                                fontSize = 12.sp,
-                                color = Color(0xFFE2E8F0),
-                                lineHeight = 21.sp
-                            )
-                        }
+                        Text(
+                            text = s.guide1Note,
+                            fontSize = 12.sp,
+                            color = Color(0xFF94A3B8),
+                            lineHeight = 18.sp
+                        )
                     }
                 }
             }
 
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
+            item(key = "guide_dev_body") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
                 ) {
-                    Text(text = s.guide2Title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                    Text(text = s.guide2Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
-                }
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(text = s.guide3Title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                    Text(text = s.guide3Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
-                }
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(text = s.guide4Title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
-                    Text(text = s.guide4Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
-                }
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFF10B981).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = s.guide5Title,
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = Color(0xFF34D399)
-                    )
-                    Text(text = s.guide5Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
-                }
-            }
-
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1B4B).copy(alpha = 0.45f)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (currentLanguage.isRtl) "گوشی‌های اندروید ۴ و بدون OTG چه کنیم؟" else "Android 4.x & No-OTG Devices Guide",
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = Color(0xFFFCD34D)
-                    )
-                    Text(
-                        text = if (currentLanguage.isRtl) {
-                            "۱) اگر گوشیِ خراب/مقصد اندروید ۴ دارد (مثل S3/S4/Note 2): هیچ نیازی به قابلیت OTG روی آن گوشی نیست! با یک گوشیِ مبدا اندروید ۵+ و کابل OTG به راحتی ۱۰۰٪ فلش می‌شود.\n۲) اگر گوشیِ بدون OTG مبدا یا بدون کابل هستید: هات‌اسپات را روشن کرده و در تب «فلش» بخش «اتصال بی‌سیم»، گزینه ADB Wi-Fi (5555) یا NetOdin (13579) را بزنید؛ یا فایل‌ها را از «کتابخانه ← دانلود مستقیم» روی گوشی گرفته و در Flashify/ریکاوری فلش کنید."
-                        } else {
-                            "1) Android 4.x TARGET phones do NOT need OTG support! Flash them 100% over USB OTG from any Android 5.0+ host.\n2) Devices physically lacking USB Host hardware can use built-in Wi-Fi ADB (TCP 5555), Wireless NetOdin (13579), or self-flash files downloaded via the Firmware Library."
-                        },
-                        fontSize = 12.sp,
-                        color = Color(0xFFE2E8F0),
-                        lineHeight = 19.sp
-                    )
-                }
-            }
-
-            // Step-by-Step Zero-to-Hero Walkthrough for Beginners
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFF06B6D4).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (currentLanguage.isRtl) {
-                            "راهنمای قدم‌به‌قدم کامل (مخصوص کاربران جدید: از صفر تا فلش و روت)"
-                        } else {
-                            "Beginner Step-by-Step Guide (From Zero to Flash & Root)"
-                        },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = Color(0xFF22D3EE)
-                    )
-                    Text(
-                        text = if (currentLanguage.isRtl) {
-                            "گام ۱ — پیدا کردن خودکار فایل‌های گوشی (کتابخانه هوشمند):\n" +
-                                "وارد تب «روت و کیت» ← زیرتب «ریکاوری و رام» شوید، گزینه «جستجوی مدل» را بزنید و مدل گوشی (مثلاً SM-A546E، Poco X3 Pro یا Galaxy A13) را بنویسید. برنامه به‌صورت خودکار TWRP، OrangeFox، کاستوم رام، GApps و Magisk مناسب همان مدل را مستقیم دانلود یا لینک رسمی آن را باز می‌کند و چک‌لیست کامل را نمایش می‌دهد.\n\n" +
-                                "گام ۲ — آیا نیاز به نصب Root Checker هست؟\n" +
-                                "خیر! در بخش بالای تب «روت و کیت» و همچنین زیرتب «استوک و Unroot»، تستر کامل روت داخلی قرار دارد که Magisk/KernelSU/APatch و بکاپ‌های استوک گوشی را دقیق بررسی می‌کند.\n\n" +
-                                "گام ۳ — نصب رام استوک، Clean Unroot یا AP پچ‌شده (رام رسمی روت‌شده):\n" +
-                                "در زیرتب «استوک و Unroot» می‌توانید با ۱ لمس فایل `boot.img`/`init_boot.img` را از داخل `AP_*.tar` استخراج کرده و با Magisk پچ کنید و سپس با فایل‌های `BL + CP + CSC` (برای Clean Install) مستقیم به تب «فلش» هدایت کنید. ⚠️ هشدار: فلش AP پچ‌شده نیازمند آنلاک بودن قفل Bootloader است!"
-                        } else {
-                            "Step 1 — Auto-Find Files by Model:\n" +
-                                "Open Root & Toolkit -> Recovery & ROM, choose Search Model and type your phone model (e.g., SM-A546E, Poco X3 Pro, Pixel 7). The built-in Library resolves the exact codename and fetches Recovery, ROMs, GApps & Magisk.\n\n" +
-                                "Step 2 — Do you need a separate Root Checker app?\n" +
-                                "No! A full Root/Magisk/KernelSU/APatch & stock backup checker is built right into Root & Toolkit.\n\n" +
-                                "Step 3 — Stock ROM Clean Unroot & Patched AP Clean Install:\n" +
-                                "Use the Stock & Unroot sub-tab to extract `boot.tar` from Samsung `AP_*.tar`, patch it in Magisk, and route `BL + Patched AP + CP + CSC` directly to the Flash tab (requires Unlocked Bootloader!)."
-                        },
-                        fontSize = 12.sp,
-                        color = Color(0xFFE2E8F0),
-                        lineHeight = 20.sp
-                    )
-                }
-            }
-
-            // Anti-FRP Checklist Card
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF450A0A).copy(alpha = 0.45f)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f), RoundedCornerShape(16.dp))
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Text(
-                        text = if (currentLanguage.isRtl) {
-                            "چگونه گوشی را فلش کنیم تا قفل FRP گوگل نشود؟ (Anti-FRP)"
-                        } else {
-                            "How to Flash Without Triggering FRP Lock (Anti-FRP Checklist)"
-                        },
-                        fontWeight = FontWeight.Bold,
-                        fontSize = 14.sp,
-                        color = Color(0xFFFCA5A5)
-                    )
-                    Text(
-                        text = if (currentLanguage.isRtl) {
-                            "۱) پیش از فلش یا فرمت: وارد Settings ← Accounts شوید و تمام حساب‌های Google Account و Samsung Account را Remove کنید.\n" +
-                                "۲) در Settings ← Developer Options گزینه «OEM Unlocking» را روشن کنید (در گوشی‌های آنلاک‌شده یا هنگام فلش کلین رام، وجود قفل کارخانه بدون OEM باعث گیر افتادن روی صفحه جیمیل می‌شود).\n" +
-                                "۳) هیچ‌وقت وقتی جیمیل روی گوشی فعال است از محیط Recovery یا کلیدهای سخت‌افزاری Wipe Data / Factory Reset نزنید؛ همیشه اول از داخل خود تنظیمات سیستم ریست یا حذف اکانت کنید.\n" +
-                                "۴) هنگام برگشت به رام استوک در تب فلش یا پچ AP، چک کنید در صفحه Download Mode نوشته `FRP LOCK: OFF` باشد و سپس با CSC کامل (نه HOME_CSC) کلین اینستال کنید."
-                        } else {
-                            "1) Remove ALL Google & Samsung accounts in Settings -> Accounts before flashing or wiping.\n" +
-                                "2) Enable OEM Unlocking in Developer Options if supported (never wipe from Recovery while logged into Google).\n" +
-                                "3) Always verify `FRP LOCK: OFF` in Download Mode / Fastboot before flashing a Clean Install (`CSC`, not `HOME_CSC`)."
-                        },
-                        fontSize = 12.sp,
-                        color = Color(0xFFFEE2E2),
-                        lineHeight = 20.sp
-                    )
-                }
-            }
-
-            // Separate collapsed-by-default Full OTG Download Mode Reference Manual with arrow toggle
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(
-                        1.dp,
-                        if (fullDlGuideExpanded) Color(0xFF3B82F6).copy(alpha = 0.7f) else Color(0xFF334155),
-                        RoundedCornerShape(16.dp)
-                    )
-                    .clickable { fullDlGuideExpanded = !fullDlGuideExpanded }
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
-                        Column(
-                            modifier = Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(2.dp)
-                        ) {
-                            Text(
-                                text = s.guideFullDlToggleTitle,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 13.sp,
-                                color = Color(0xFF60A5FA)
-                            )
-                            Text(
-                                text = s.guideFullDlToggleSubtitle,
-                                fontSize = 11.sp,
-                                color = Color(0xFF94A3B8)
-                            )
-                        }
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Box(
-                            modifier = Modifier
-                                .size(32.dp)
-                                .background(Color(0xFF1E293B), RoundedCornerShape(8.dp)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = if (fullDlGuideExpanded) {
-                                    Icons.Default.KeyboardArrowUp
-                                } else {
-                                    Icons.Default.KeyboardArrowDown
-                                },
-                                contentDescription = null,
-                                tint = Color(0xFF60A5FA),
-                                modifier = Modifier.size(22.dp)
-                            )
-                        }
+                        Text(text = s.guideDevTitle, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                        Text(text = s.guideDevBody, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
                     }
+                }
+            }
 
-                    AnimatedVisibility(visible = fullDlGuideExpanded) {
-                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            HorizontalDivider(color = Color(0xFF1E293B))
-                            Text(
-                                text = s.guideFullDlSections,
-                                fontSize = 12.sp,
-                                color = Color(0xFFE2E8F0),
-                                lineHeight = 21.sp
-                            )
+            item(key = "guide_dev_toggle") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.dp,
+                            if (devGuideExpanded) Color(0xFF10B981).copy(alpha = 0.65f) else Color(0xFF334155),
+                            RoundedCornerShape(16.dp)
+                        )
+                        .clickable { devGuideExpanded = !devGuideExpanded }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = s.guideDevToggleTitle,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF34D399)
+                                )
+                                Text(
+                                    text = s.guideDevToggleSubtitle,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .background(Color(0xFF1E293B), RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (devGuideExpanded) {
+                                        Icons.Default.KeyboardArrowUp
+                                    } else {
+                                        Icons.Default.KeyboardArrowDown
+                                    },
+                                    contentDescription = null,
+                                    tint = Color(0xFF34D399),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = devGuideExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HorizontalDivider(color = Color(0xFF1E293B))
+                                Text(
+                                    text = s.guideDevSteps,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFE2E8F0),
+                                    lineHeight = 21.sp
+                                )
+                            }
                         }
                     }
                 }
             }
+
+            item(key = "guide_sec_2") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(text = s.guide2Title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                        Text(text = s.guide2Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
+                    }
+                }
+            }
+
+            item(key = "guide_sec_3") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(text = s.guide3Title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                        Text(text = s.guide3Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
+                    }
+                }
+            }
+
+            item(key = "guide_sec_4") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier.fillMaxWidth()
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(text = s.guide4Title, fontWeight = FontWeight.Bold, fontSize = 14.sp, color = Color.White)
+                        Text(text = s.guide4Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
+                    }
+                }
+            }
+
+            item(key = "guide_sec_5") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Color(0xFF10B981).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = s.guide5Title,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFF34D399)
+                        )
+                        Text(text = s.guide5Body, fontSize = 12.sp, color = Color(0xFFCBD5E1), lineHeight = 20.sp)
+                    }
+                }
+            }
+
+            item(key = "guide_no_otg") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF1E1B4B).copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (currentLanguage.isRtl) "گوشی‌های اندروید ۴ و بدون OTG چه کنیم؟" else "Android 4.x & No-OTG Devices Guide",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFFFCD34D)
+                        )
+                        Text(
+                            text = if (currentLanguage.isRtl) {
+                                "۱) اگر گوشیِ خراب/مقصد اندروید ۴ دارد (مثل S3/S4/Note 2): هیچ نیازی به قابلیت OTG روی آن گوشی نیست! با یک گوشیِ مبدا اندروید ۵+ و کابل OTG به راحتی ۱۰۰٪ فلش می‌شود.\n۲) اگر گوشیِ بدون OTG مبدا یا بدون کابل هستید: هات‌اسپات را روشن کرده و در تب «فلش» بخش «اتصال بی‌سیم»، گزینه ADB Wi-Fi (5555) یا NetOdin (13579) را بزنید؛ یا فایل‌ها را از تب «فلش» ← زیرتب «کتابخانه رام و ریکاوری» روی گوشی گرفته و در Flashify/ریکاوری فلش کنید."
+                            } else {
+                                "1) Android 4.x TARGET phones do NOT need OTG support! Flash them 100% over USB OTG from any Android 5.0+ host.\n2) Devices physically lacking USB Host hardware can use built-in Wi-Fi ADB (TCP 5555), Wireless NetOdin (13579), or self-flash files downloaded via Flash -> ROM & Recovery Lib."
+                            },
+                            fontSize = 12.sp,
+                            color = Color(0xFFE2E8F0),
+                            lineHeight = 19.sp
+                        )
+                    }
+                }
+            }
+
+            item(key = "guide_walkthrough") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Color(0xFF06B6D4).copy(alpha = 0.55f), RoundedCornerShape(16.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (currentLanguage.isRtl) {
+                                "راهنمای قدم‌به‌قدم کامل (مخصوص کاربران جدید: از صفر تا فلش و روت)"
+                            } else {
+                                "Beginner Step-by-Step Guide (From Zero to Flash & Root)"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFF22D3EE)
+                        )
+                        Text(
+                            text = if (currentLanguage.isRtl) {
+                                "گام ۱ — پیدا کردن خودکار فایل‌های گوشی (کتابخانه هوشمند):\n" +
+                                    "وارد تب «فلش» ← زیرتب «کتابخانه رام و ریکاوری» شوید، گزینه «جستجوی مدل» را بزنید و مدل گوشی (مثلاً SM-A546E، Poco X3 Pro یا Galaxy A13) را بنویسید. برنامه به‌صورت خودکار TWRP، OrangeFox، کاستوم رام، GApps و Magisk مناسب همان مدل را مستقیم دانلود یا لینک رسمی آن را باز می‌کند و چک‌لیست کامل را نمایش می‌دهد.\n\n" +
+                                    "گام ۲ — آیا نیاز به نصب Root Checker هست؟\n" +
+                                    "خیر! در بخش بالای تب «روت و کیت» و همچنین زیرتب «استوک و Unroot»، تستر کامل روت داخلی قرار دارد که Magisk/KernelSU/APatch و بکاپ‌های استوک گوشی را دقیق بررسی می‌کند.\n\n" +
+                                    "گام ۳ — نصب رام استوک، Clean Unroot یا AP پچ‌شده (رام رسمی روت‌شده):\n" +
+                                    "در زیرتب «استوک و Unroot» می‌توانید با ۱ لمس فایل `boot.img`/`init_boot.img` را از داخل `AP_*.tar` استخراج کرده و با Magisk پچ کنید و سپس با فایل‌های `BL + CP + CSC` (برای Clean Install) مستقیم به تب «فلش» هدایت کنید. ⚠️ هشدار: فلش AP پچ‌شده نیازمند آنلاک بودن قفل Bootloader است!"
+                            } else {
+                                "Step 1 — Auto-Find Files by Model:\n" +
+                                    "Open Flash -> ROM & Recovery Lib, choose Search Model and type your phone model (e.g., SM-A546E, Poco X3 Pro, Pixel 7). The built-in Library resolves the exact codename and fetches Recovery, ROMs, GApps & Magisk.\n\n" +
+                                    "Step 2 — Do you need a separate Root Checker app?\n" +
+                                    "No! A full Root/Magisk/KernelSU/APatch & stock backup checker is built right into Root & Toolkit.\n\n" +
+                                    "Step 3 — Stock ROM Clean Unroot & Patched AP Clean Install:\n" +
+                                    "Use the Stock & Unroot sub-tab to extract `boot.tar` from Samsung `AP_*.tar`, patch it in Magisk, and route `BL + Patched AP + CP + CSC` directly to the Flash tab (requires Unlocked Bootloader!)."
+                            },
+                            fontSize = 12.sp,
+                            color = Color(0xFFE2E8F0),
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+            }
+
+            item(key = "guide_anti_frp") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF450A0A).copy(alpha = 0.45f)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(1.dp, Color(0xFFEF4444).copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Text(
+                            text = if (currentLanguage.isRtl) {
+                                "چگونه گوشی را فلش کنیم تا قفل FRP گوگل نشود؟ (Anti-FRP)"
+                            } else {
+                                "How to Flash Without Triggering FRP Lock (Anti-FRP Checklist)"
+                            },
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp,
+                            color = Color(0xFFFCA5A5)
+                        )
+                        Text(
+                            text = if (currentLanguage.isRtl) {
+                                "۱) پیش از فلش یا فرمت: وارد Settings ← Accounts شوید و تمام حساب‌های Google Account و Samsung Account را Remove کنید.\n" +
+                                    "۲) در Settings ← Developer Options گزینه «OEM Unlocking» را روشن کنید (در گوشی‌های آنلاک‌شده یا هنگام فلش کلین رام، وجود قفل کارخانه بدون OEM باعث گیر افتادن روی صفحه جیمیل می‌شود).\n" +
+                                    "۳) هیچ‌وقت وقتی جیمیل روی گوشی فعال است از محیط Recovery یا کلیدهای سخت‌افزاری Wipe Data / Factory Reset نزنید؛ همیشه اول از داخل خود تنظیمات سیستم ریست یا حذف اکانت کنید.\n" +
+                                    "۴) هنگام برگشت به رام استوک در تب فلش یا پچ AP، چک کنید در صفحه Download Mode نوشته `FRP LOCK: OFF` باشد و سپس با CSC کامل (نه HOME_CSC) کلین اینستال کنید."
+                            } else {
+                                "1) Remove ALL Google & Samsung accounts in Settings -> Accounts before flashing or wiping.\n" +
+                                    "2) Enable OEM Unlocking in Developer Options if supported (never wipe from Recovery while logged into Google).\n" +
+                                    "3) Always verify `FRP LOCK: OFF` in Download Mode / Fastboot before flashing a Clean Install (`CSC`, not `HOME_CSC`)."
+                            },
+                            fontSize = 12.sp,
+                            color = Color(0xFFFEE2E2),
+                            lineHeight = 20.sp
+                        )
+                    }
+                }
+            }
+
+            item(key = "guide_full_dl_toggle") {
+                Card(
+                    colors = CardDefaults.cardColors(containerColor = Color(0xFF0F172A)),
+                    shape = RoundedCornerShape(16.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .border(
+                            1.dp,
+                            if (fullDlGuideExpanded) Color(0xFF3B82F6).copy(alpha = 0.7f) else Color(0xFF334155),
+                            RoundedCornerShape(16.dp)
+                        )
+                        .clickable { fullDlGuideExpanded = !fullDlGuideExpanded }
+                ) {
+                    Column(
+                        modifier = Modifier.padding(14.dp),
+                        verticalArrangement = Arrangement.spacedBy(10.dp)
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = s.guideFullDlToggleTitle,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 13.sp,
+                                    color = Color(0xFF60A5FA)
+                                )
+                                Text(
+                                    text = s.guideFullDlToggleSubtitle,
+                                    fontSize = 11.sp,
+                                    color = Color(0xFF94A3B8)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Box(
+                                modifier = Modifier
+                                    .size(32.dp)
+                                    .background(Color(0xFF1E293B), RoundedCornerShape(8.dp)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = if (fullDlGuideExpanded) {
+                                        Icons.Default.KeyboardArrowUp
+                                    } else {
+                                        Icons.Default.KeyboardArrowDown
+                                    },
+                                    contentDescription = null,
+                                    tint = Color(0xFF60A5FA),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                        }
+
+                        AnimatedVisibility(visible = fullDlGuideExpanded) {
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                HorizontalDivider(color = Color(0xFF1E293B))
+                                Text(
+                                    text = s.guideFullDlSections,
+                                    fontSize = 12.sp,
+                                    color = Color(0xFFE2E8F0),
+                                    lineHeight = 21.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
+            repairBoxesDirectoryItems(
+                isFa = currentLanguage.isRtl,
+                selectedCategory = selectedDirectoryCategory,
+                onSelectCategory = { selectedDirectoryCategory = it },
+                toolkitSearch = directorySearch,
+                onToolkitSearchChange = { directorySearch = it },
+                filteredTools = filteredTools,
+                onBridgeAction = onBridgeAction,
+                onOpenExternalUrl = { url -> openExternalUrl(url) }
+            )
         }
     }
 
@@ -9626,7 +10235,7 @@ class MainActivity : ComponentActivity() {
                                 appendLine(buildAutoSpecsPreview())
                                 appendLine()
                                 appendLine("=== Live Logs ===")
-                                appendLine(logs.joinToString("\n"))
+                                appendLine(logs.joinToString("\n") { it.text })
                             }
                             copyTextToClipboard("OTG FlashTool Logs", fullText, s.logsCopiedMsg)
                         },
@@ -9637,7 +10246,10 @@ class MainActivity : ComponentActivity() {
                         Text(s.copyBtn, fontSize = 11.sp)
                     }
                     OutlinedButton(
-                        onClick = { logs.clear() },
+                        onClick = {
+                            pendingLogs.clear()
+                            logs.clear()
+                        },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp)
                     ) {
                         Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -9654,9 +10266,9 @@ class MainActivity : ComponentActivity() {
                     .padding(12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                items(logs) { line ->
+                items(items = logs, key = { it.id }) { line ->
                     Text(
-                        text = line,
+                        text = line.text,
                         fontFamily = FontFamily.Monospace,
                         fontSize = 11.sp,
                         color = Color(0xFFCBD5E1),
@@ -10260,7 +10872,18 @@ class MainActivity : ComponentActivity() {
                 shape = RoundedCornerShape(16.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                val specsPreview = buildAutoSpecsPreview()
+                val specsPreview = remember(
+                    attachedDeviceSummaries.size,
+                    activeBinding,
+                    activeAdb,
+                    fastbootInfo,
+                    samAtInfo,
+                    lowLevelProbeResult,
+                    hasUsbHostFeature,
+                    selectedLanguage
+                ) {
+                    buildAutoSpecsPreview()
+                }
                 Column(
                     modifier = Modifier.padding(16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)

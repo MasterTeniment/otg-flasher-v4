@@ -152,7 +152,7 @@ private val BEGINNER_CHAPTERS: List<BeginnerChapter> = listOf(
         icon = Icons.Default.Search,
         pointsFa = listOf(
             "چطور فایل مخصوص گوشی خودمان را پیدا کنیم؟" to
-                "به تب «روت و کیت» ← زیرتب «رام و ریکاوری / کتابخانه» بروید، «جستجوی مدل» را بزنید و مدل گوشی (مثلاً SM-A546E یا Poco X3 Pro) را بنویسید. برنامه لینک مستقیم رام رسمی، TWRP، کاستوم رام و Magisk همان مدل را می‌آورد.",
+                "به تب «فلش و رام» ← زیرتب «کتابخانه رام و ریکاوری» بروید، «جستجوی مدل» را بزنید و مدل گوشی (مثلاً SM-A546E یا Poco X3 Pro) را بنویسید. برنامه لینک مستقیم رام رسمی، TWRP، کاستوم رام و Magisk همان مدل را می‌آورد.",
             "معنی فایل AP (مهم‌ترین و بزرگ‌ترین فایل)" to
                 "حروف AP مخفف Android Partition است؛ یعنی خودِ سیستم‌عامل اندروید، رابط کاربری و ریکاوری داخل این فایل است.",
             "معنی فایل BL و CP" to
@@ -164,7 +164,7 @@ private val BEGINNER_CHAPTERS: List<BeginnerChapter> = listOf(
         ),
         pointsEn = listOf(
             "Auto-Find Files by Model" to
-                "Go to Root & Toolkit -> Recovery & ROM, tap Search Model, and enter your model (e.g. SM-A546E or Poco X3 Pro). The Library fetches matching Stock ROMs, TWRP, Custom ROMs & Magisk.",
+                "Go to Flash & ROM -> ROM & Recovery Lib, tap Search Model, and enter your model (e.g. SM-A546E or Poco X3 Pro). The Library fetches matching Stock ROMs, TWRP, Custom ROMs & Magisk.",
             "What is AP?" to
                 "AP is the main Android OS system image (usually the largest file, several gigabytes).",
             "What are BL & CP?" to
@@ -197,7 +197,7 @@ private val BEGINNER_CHAPTERS: List<BeginnerChapter> = listOf(
             "۳) حالت ADB و ADB Sideload (وقتی گوشی روشن است یا در ریکاوری)" to
                 "وقتی گوشی روشن است و USB Debugging فعال است، در تب «ADB / Fastboot» می‌توانید با ۱ لمس گوشی را به Download Mode، Recovery، Fastboot، MTK Preloader یا EDL بفرستید؛ یا در ریکاوری با ADB Sideload فایل `.zip` کاستوم رام نصب کنید.",
             "۴) حالت‌های اضطراری MTK Preloader و Qualcomm EDL 9008" to
-                "مخصوص گوشی‌های خاموش یا بریک‌شده با پردازنده مدیاتک (MTK) یا اسنپدراگون (Qualcomm)؛ ابزارهای تخصصی آن در بخش «روت و کیت ← جعبه ابزار پیشرفته» قرار دارد."
+                "مخصوص گوشی‌های خاموش یا بریک‌شده با پردازنده مدیاتک (MTK) یا اسنپدراگون (Qualcomm)؛ ابزارهای تخصصی آن در تب «فلش و رام ← آنبریک EDL / MTK» قرار دارد."
         ),
         pointsEn = listOf(
             "1) Samsung Download Mode (Blue Screen)" to
@@ -207,7 +207,7 @@ private val BEGINNER_CHAPTERS: List<BeginnerChapter> = listOf(
             "3) ADB & ADB Sideload (Phone On or Inside Recovery)" to
                 "While booted with USB Debugging enabled, 1-tap buttons in ADB/Fastboot can reboot the phone into Download Mode, Recovery, MTK Preloader, or EDL—or flash .zip ROMs via ADB Sideload.",
             "4) Emergency Unbrick: MTK Preloader & Qualcomm EDL 9008" to
-                "Used when a phone will not boot normally; dedicated detection and tools live under Root & Toolkit -> Pro Suite."
+                "Used when a phone will not boot normally; dedicated detection and tools live under Flash & ROM -> EDL / MTK Unbrick."
         ),
         tipFa = "راحت‌ترین ترفند: اگر گوشی مقصد روشن می‌شود، اصلاً دکمه نگیرید! فقط USB Debugging را روشن کنید، وصل کنید و در تب ADB دکمه «رفتن به Download / Recovery / Preloader» را بزنید.",
         tipEn = "Easiest trick: If the phone still boots into Android, just enable USB Debugging and use the 1-tap Reboot buttons in the ADB tab instead of holding hardware keys!"

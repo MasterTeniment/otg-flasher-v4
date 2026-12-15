@@ -1,5 +1,6 @@
 package com.otgflashtool.app.ui
 
+import androidx.compose.foundation.ScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.horizontalScroll
@@ -15,6 +16,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyListScope
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -53,13 +56,16 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -74,51 +80,35 @@ import com.otgflashtool.app.protocol.BrandFlashProfile
 import com.otgflashtool.app.protocol.BrandPackageInspectResult
 import com.otgflashtool.app.protocol.BrandPackageStepType
 import com.otgflashtool.app.protocol.HuaweiFastbootDeviceInfo
-import com.otgflashtool.app.protocol.HuaweiHonorProtocol
 import com.otgflashtool.app.protocol.HuaweiUpdatePartitionEntry
 import com.otgflashtool.app.protocol.LowLevelChipsetProbeResult
 import com.otgflashtool.app.root.MultiFlashQueueItem
 import com.otgflashtool.app.root.MultiFlashTargetMode
 import com.otgflashtool.app.root.PostQueueRebootAction
-import com.otgflashtool.app.root.QueueItemType
 import com.otgflashtool.app.root.RootStatusInfo
 import com.otgflashtool.app.shizuku.ShizukuStatusInfo
-import com.otgflashtool.app.tools.AppOperationMode
 import com.otgflashtool.app.tools.BootloopDiagnosisResult
 import com.otgflashtool.app.tools.CustomRomRecoveryEngine
 import com.otgflashtool.app.tools.DeviceProfileSource
 import com.otgflashtool.app.tools.DeviceSpecProfile
-import com.otgflashtool.app.tools.DiscoveredPeer
 import com.otgflashtool.app.tools.DownloadableArtifact
 import com.otgflashtool.app.tools.DownloadedLibraryItem
 import com.otgflashtool.app.tools.ExtractedBootTarResult
-import com.otgflashtool.app.tools.FileChecksumReport
 import com.otgflashtool.app.tools.FirmwareLibraryEngine
 import com.otgflashtool.app.tools.HostRootRestoreProbe
 import com.otgflashtool.app.tools.HybridCapabilitySnapshot
 import com.otgflashtool.app.tools.HybridPowerTarget
 import com.otgflashtool.app.tools.HybridTargetScope
 import com.otgflashtool.app.tools.InAppBridgeAction
-import com.otgflashtool.app.tools.InstalledPackageItem
 import com.otgflashtool.app.tools.KnoxDiagnosticReport
-import com.otgflashtool.app.tools.LibraryArtifactCategory
 import com.otgflashtool.app.tools.MagiskModuleEntry
-import com.otgflashtool.app.tools.MtkScatterPartition
 import com.otgflashtool.app.tools.OnlineAvailabilityResult
-import com.otgflashtool.app.tools.ParsedPackageReport
-import com.otgflashtool.app.tools.PayloadInspectResult
-import com.otgflashtool.app.tools.PayloadPartitionInfo
-import com.otgflashtool.app.tools.PeerDeviceInfo
-import com.otgflashtool.app.tools.PeerReceivedFile
-import com.otgflashtool.app.tools.PeerRemoteRebootTarget
-import com.otgflashtool.app.tools.RawProgramStep
 import com.otgflashtool.app.tools.RepairToolCategory
 import com.otgflashtool.app.tools.RepairToolkitCatalog
 import com.otgflashtool.app.tools.StockPackageInspectSummary
 import com.otgflashtool.app.tools.TerminalMacro
 import com.otgflashtool.app.tools.TerminalSessionState
 import com.otgflashtool.app.tools.TerminalTransportMode
-import com.otgflashtool.app.tools.UnisocPacEntry
 import com.otgflashtool.app.tools.VitalBackupSummary
 import java.util.Locale
 
@@ -139,7 +129,7 @@ fun RootAndToolkitTab(
     onInspectUsbWithShizuku: () -> Unit,
     onRunShizukuShell: (String) -> Unit,
     onOpenShizukuAppOrSite: () -> Unit,
-    // Multi-file Flashify Queue
+    // Multi-file Flashify Queue (Host Root & Custom Recovery OTG)
     queueTargetMode: MultiFlashTargetMode,
     onQueueTargetModeChange: (MultiFlashTargetMode) -> Unit,
     queueItems: List<MultiFlashQueueItem>,
@@ -161,48 +151,10 @@ fun RootAndToolkitTab(
     targetModeLabel: String,
     onExecuteQueueOnHostRoot: () -> Unit,
     onExecuteQueueOnTargetOtg: () -> Unit,
-    // Smart Device Spec & Recovery / Custom ROM Library & Auto-Downloader
-    hostSpecProfile: DeviceSpecProfile,
-    usbTargetSpecProfile: DeviceSpecProfile?,
-    onlineCheckResult: OnlineAvailabilityResult?,
-    isCheckingOnlineAvail: Boolean,
-    libraryArtifacts: List<DownloadableArtifact>,
-    isFetchingLibrary: Boolean,
-    downloadedLibraryItems: List<DownloadedLibraryItem>,
-    onCheckOnlineAvailability: (String) -> Unit,
-    onFetchLibraryArtifacts: (DeviceSpecProfile) -> Unit,
-    onDownloadLibraryArtifact: (DownloadableArtifact, String) -> Unit,
-    onAddDownloadedToQueue: (DownloadedLibraryItem) -> Unit,
-    onRemoveDownloadedItem: (String) -> Unit,
-    onOpenWirelessNoOtgTab: () -> Unit,
-    onOpenExternalUrl: (String) -> Unit,
-    // Multi-Brand Universal Fastboot + Low-Level OTG Chipset Probes
-    selectedBrandProfile: BrandFlashProfile,
-    onSelectBrandProfile: (BrandFlashProfile) -> Unit,
-    lowLevelProbeResult: LowLevelChipsetProbeResult?,
-    fastbootAllVars: List<Pair<String, String>>,
-    onReadFastbootAllVars: () -> Unit,
-    brandPackageResult: BrandPackageInspectResult?,
-    brandPackageSteps: List<BrandFirmwareStep>,
-    onPickBrandPackage: () -> Unit,
-    onClearBrandPackage: () -> Unit,
-    onToggleBrandPackageStep: (String, Boolean) -> Unit,
-    onFlashBrandPackage: () -> Unit,
-    onRunBrandOemCommand: (String) -> Unit,
-    // Huawei & Honor
-    huaweiFbInfo: HuaweiFastbootDeviceInfo?,
-    huaweiUpdateEntries: List<HuaweiUpdatePartitionEntry>,
-    huaweiUpdateFileName: String,
-    onReadHuaweiFastbootInfo: () -> Unit,
-    onSendHuaweiUnlockCode: (String, Boolean) -> Unit,
-    onPickHuaweiUpdateApp: () -> Unit,
-    onExtractHuaweiEntry: (HuaweiUpdatePartitionEntry) -> Unit,
-    onSendHuaweiEntryToFastboot: (HuaweiUpdatePartitionEntry) -> Unit,
-    onHuaweiAdbShortcut: (String) -> Unit,
-    // Sub-tab selection
+    // Sub-tab selection (0 = Queue, 1 = Hybrid Recovery, 2 = Stock Restore & Unroot, 3 = Root Kit & Terminal)
     selectedSubTab: Int,
     onSelectSubTab: (Int) -> Unit,
-    // Termux-Style Terminal Emulator + Quick Macros
+    // Termux-Style Terminal Emulator + Quick Macros (Root / Shizuku / ADB)
     terminalSessions: List<TerminalSessionState>,
     activeTerminalSessionId: String,
     terminalMacros: List<TerminalMacro>,
@@ -240,89 +192,17 @@ fun RootAndToolkitTab(
     onHybridFixSelinux: () -> Unit,
     onHybridRescueLockscreen: () -> Unit,
     onHybridExecutePower: (HybridPowerTarget) -> Unit,
-    // Pro Repair Toolkit (Payload.bin, Anti-IMEI, EDL/MTK, Split APK/Debloat, Knox 0x0, Diagnostics)
+    // Root-Specific Pro Modules (Knox 0x0, Vital EFS/IMEI Backup, Bootloop Analyzer)
     proTargetOtg: Boolean,
     onProTargetOtgChange: (Boolean) -> Unit,
     knoxReport: KnoxDiagnosticReport?,
     onInspectKnox: () -> Unit,
     onApplyKnoxSpoof: (Boolean) -> Unit,
     onRevertKnoxSpoof: () -> Unit,
-    payloadResult: PayloadInspectResult?,
-    onPickPayloadSource: () -> Unit,
-    onExtractPayloadPartition: (PayloadPartitionInfo) -> Unit,
     vitalBackupSummary: VitalBackupSummary?,
     onRunVitalBackup: () -> Unit,
-    edlStorageReport: String,
-    edlRawSteps: List<RawProgramStep>,
-    mtkScatterParts: List<MtkScatterPartition>,
-    onUploadFirehose: () -> Unit,
-    onProbeFirehoseStorage: (String) -> Unit,
-    onPickRawProgramXml: () -> Unit,
-    onSyncMtkBrom: () -> Unit,
-    onRebootMtkPreloader: () -> Unit,
-    onPickMtkScatter: () -> Unit,
-    debloatPackages: List<InstalledPackageItem>,
-    onInstallSplitBundle: () -> Unit,
-    onScanPackages: (Boolean, String) -> Unit,
-    onDebloatPackage: (String) -> Unit,
-    onRestorePackage: (String) -> Unit,
     bootloopDiagnosis: BootloopDiagnosisResult?,
-    shopDiagReport: String,
     onRunBootloopAnalyzer: () -> Unit,
-    onRunShopDiagnostics: () -> Unit,
-    // Dual-Mode Standalone + App-to-App Peer Link
-    peerOperationMode: AppOperationMode,
-    onPeerOperationModeChange: (AppOperationMode) -> Unit,
-    peerListenerActive: Boolean,
-    peerListenerPort: Int,
-    peerListenerPin: String,
-    peerLocalIpList: List<String>,
-    peerAllowRemoteControl: Boolean,
-    onPeerAllowRemoteControlChange: (Boolean) -> Unit,
-    onPeerRegeneratePin: () -> Unit,
-    onPeerToggleListener: () -> Unit,
-    peerReceivedFiles: List<PeerReceivedFile>,
-    peerDiscoveredPeers: List<DiscoveredPeer>,
-    peerIsScanning: Boolean,
-    onPeerScanPeers: () -> Unit,
-    peerHostInput: String,
-    onPeerHostInputChange: (String) -> Unit,
-    peerPortInput: String,
-    onPeerPortInputChange: (String) -> Unit,
-    peerPinInput: String,
-    onPeerPinInputChange: (String) -> Unit,
-    peerConnectedInfo: PeerDeviceInfo?,
-    onPeerConnect: () -> Unit,
-    onPeerDisconnect: () -> Unit,
-    onPeerLoadCodenameInLibrary: (PeerDeviceInfo) -> Unit,
-    onPeerPickAndSendFile: () -> Unit,
-    onPeerSendEnabledQueue: () -> Unit,
-    onPeerSendRemoteReboot: (PeerRemoteRebootTarget) -> Unit,
-    peerShellOutput: String,
-    onPeerSendRemoteShell: (String) -> Unit,
-    onPeerExportSelfApk: () -> Unit,
-    onPeerInstallSelfViaOtgAdb: () -> Unit,
-    // Multi-App OTG Monitor, Screen Mirror, Live Logcat, .ftf/.pac/AnyKernel3 Parsers & Checksums
-    otgScreenshotBytes: ByteArray?,
-    otgTelemetryText: String,
-    onCaptureOtgScreenAndTelemetry: () -> Unit,
-    onSaveOtgScreenshot: () -> Unit,
-    onSendOtgRemoteInput: (String) -> Unit,
-    otgLogcatText: String,
-    otgLogcatPriority: String,
-    onOtgLogcatPriorityChange: (String) -> Unit,
-    otgLogcatFilter: String,
-    onOtgLogcatFilterChange: (String) -> Unit,
-    onRefreshOtgLogcat: () -> Unit,
-    onClearOtgLogcat: () -> Unit,
-    onExportOtgLogcat: () -> Unit,
-    parsedPackageReport: ParsedPackageReport?,
-    onPickFirmwareOrKernelPackage: () -> Unit,
-    onExtractPacEntry: (UnisocPacEntry) -> Unit,
-    fileChecksumReport: FileChecksumReport?,
-    onPickFileForChecksum: () -> Unit,
-    usbDescriptorReport: String,
-    onInspectAttachedUsbDescriptors: () -> Unit,
     // Stock ROM Restore, Clean Unroot & Patched AP Clean Install
     hostUnrootProbe: HostRootRestoreProbe?,
     onProbeHostUnrootAndBackups: () -> Unit,
@@ -355,11 +235,13 @@ fun RootAndToolkitTab(
     val rt = remember(appLang) { rtStringsFor(appLang) }
     val isFa = appLang.isRtl
     val hasHostPrivilegedRoot = rootStatus.isGranted || shizukuStatus.isRootMode
+    val activeSubTab = selectedSubTab.coerceIn(0, 3)
+    val rootScrollStates = remember { List(4) { ScrollState(0) } }
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .verticalScroll(rememberScrollState()),
+            .verticalScroll(rootScrollStates[activeSubTab]),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         // 1) Opt-In Root Access Controller Card (Strictly OFF by default; never requests su on startup)
@@ -746,7 +628,7 @@ fun RootAndToolkitTab(
             }
         }
 
-        // 2) Sub-section Navigation Bar inside Root & Toolkit Tab (horizontally scrollable)
+        // 2) Focused Sub-section Navigation Bar inside Root & Recovery Tab (4 sub-tabs)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -754,325 +636,170 @@ fun RootAndToolkitTab(
             horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             SubSectionButton(
-                selected = selectedSubTab == 0,
-                label = rt.subTabTerminal,
+                selected = activeSubTab == 0,
+                label = rt.subTabQueue,
                 onClick = { onSelectSubTab(0) }
             )
             SubSectionButton(
-                selected = selectedSubTab == 1,
+                selected = activeSubTab == 1,
                 label = rt.subTabHybridRecovery,
                 onClick = { onSelectSubTab(1) }
             )
             SubSectionButton(
-                selected = selectedSubTab == 2,
-                label = rt.subTabProSuite,
+                selected = activeSubTab == 2,
+                label = rt.subTabStockRestore,
                 onClick = { onSelectSubTab(2) }
             )
             SubSectionButton(
-                selected = selectedSubTab == 3,
-                label = rt.subTabQueue,
+                selected = activeSubTab == 3,
+                label = rt.subTabProSuite,
                 onClick = { onSelectSubTab(3) }
-            )
-            SubSectionButton(
-                selected = selectedSubTab == 4,
-                label = rt.subTabRecRom,
-                onClick = { onSelectSubTab(4) }
-            )
-            SubSectionButton(
-                selected = selectedSubTab == 5,
-                label = rt.subTabHuaweiBoxes,
-                onClick = { onSelectSubTab(5) }
-            )
-            SubSectionButton(
-                selected = selectedSubTab == 6,
-                label = rt.subTabPeerLink,
-                onClick = { onSelectSubTab(6) }
-            )
-            SubSectionButton(
-                selected = selectedSubTab == 7,
-                label = rt.subTabMonitorParsers,
-                onClick = { onSelectSubTab(7) }
-            )
-            SubSectionButton(
-                selected = selectedSubTab == 8,
-                label = rt.subTabStockRestore,
-                onClick = { onSelectSubTab(8) }
             )
         }
 
-        when (selectedSubTab) {
-            0 -> TerminalEmulatorSection(
-                isFa = isFa,
-                sessions = terminalSessions,
-                activeSessionId = activeTerminalSessionId,
-                targetAdbReady = targetAdbReady,
-                hasHostRoot = hasHostPrivilegedRoot,
-                shizukuReady = shizukuStatus.isReady,
-                macros = terminalMacros,
-                onSelectSession = onSelectTerminalSession,
-                onCreateSession = onCreateTerminalSession,
-                onCloseSession = onCloseTerminalSession,
-                onChangeSessionMode = onChangeTerminalMode,
-                onRunCommand = onRunTerminalCommand,
-                onClearSession = onClearTerminalSession,
-                onCancelSession = onCancelTerminalSession,
-                onRunMacro = onRunTerminalMacro,
-                onSaveMacro = onSaveTerminalMacro,
-                onDeleteMacro = onDeleteTerminalMacro
-            )
-
-            1 -> HybridRecoverySection(
-                isFa = isFa,
-                isBusy = isBusy,
-                scope = hybridScope,
-                onScopeChange = onHybridScopeChange,
-                snapshot = hybridSnapshot,
-                discoveredPartitions = hybridPartitions,
-                mountReport = hybridMountReport,
-                magiskModules = hybridMagiskModules,
-                onProbeCapabilities = onProbeHybridCapabilities,
-                onInstallApkHybrid = onHybridInstallApk,
-                onPatchAndFlashVbmeta = onHybridPatchFlashVbmeta,
-                onOpenQueueTab = { onSelectSubTab(3) },
-                onOpenAdbFastbootTab = { onBridgeAction(InAppBridgeAction.OPEN_ADB_FASTBOOT) },
-                onOpenTerminalTab = { onSelectSubTab(0) },
-                onWipeAppCachesNoRoot = onHybridWipeAppCaches,
-                onWipeCacheAndDalvik = onHybridWipeCacheDalvik,
-                onWipeDataFactoryReset = onHybridWipeDataReset,
-                onLoadPartitions = onHybridLoadPartitions,
-                onBackupPartitions = onHybridBackupPartitions,
-                onBackupUserApksNoRoot = onHybridBackupUserApks,
-                onInspectMountsAndSlots = onHybridInspectMounts,
-                onSwitchAbSlot = onHybridSwitchSlot,
-                onLoadMagiskModules = onHybridLoadMagiskModules,
-                onToggleMagiskModule = onHybridToggleMagiskModule,
-                onDisableAllModules = onHybridDisableAllModules,
-                onFixSelinuxContexts = onHybridFixSelinux,
-                onRescueLockscreenDb = onHybridRescueLockscreen,
-                onExecutePowerAction = onHybridExecutePower
-            )
-
-            2 -> ProToolkitSection(
-                isFa = isFa,
-                isBusy = isBusy,
-                onTargetOtg = proTargetOtg,
-                onTargetOtgChange = onProTargetOtgChange,
-                knoxReport = knoxReport,
-                onInspectKnox = onInspectKnox,
-                onApplyKnoxSpoof = onApplyKnoxSpoof,
-                onRevertKnoxSpoof = onRevertKnoxSpoof,
-                payloadResult = payloadResult,
-                onPickPayloadSource = onPickPayloadSource,
-                onExtractPayloadPartition = onExtractPayloadPartition,
-                vitalBackupSummary = vitalBackupSummary,
-                onRunVitalBackup = onRunVitalBackup,
-                lowLevelProbe = lowLevelProbeResult,
-                edlStorageReport = edlStorageReport,
-                edlRawSteps = edlRawSteps,
-                mtkScatterParts = mtkScatterParts,
-                onUploadFirehose = onUploadFirehose,
-                onProbeFirehoseStorage = onProbeFirehoseStorage,
-                onPickRawProgramXml = onPickRawProgramXml,
-                onSyncMtkBrom = onSyncMtkBrom,
-                onRebootMtkPreloader = onRebootMtkPreloader,
-                onPickMtkScatter = onPickMtkScatter,
-                debloatPackages = debloatPackages,
-                onInstallSplitBundle = onInstallSplitBundle,
-                onScanPackages = onScanPackages,
-                onDebloatPackage = onDebloatPackage,
-                onRestorePackage = onRestorePackage,
-                bootloopDiagnosis = bootloopDiagnosis,
-                shopDiagReport = shopDiagReport,
-                onRunBootloopAnalyzer = onRunBootloopAnalyzer,
-                onRunShopDiagnostics = onRunShopDiagnostics,
-                formatBytes = formatBytes
-            )
-
-            3 -> FlashifyMultiQueueSection(
-                rt = rt,
-                isFa = isFa,
-                isBusy = isBusy,
-                hasHostPrivilegedRoot = hasHostPrivilegedRoot,
-                queueTargetMode = queueTargetMode,
-                onQueueTargetModeChange = onQueueTargetModeChange,
-                queueItems = queueItems,
-                onPickQueueFilesReplace = onPickQueueFilesReplace,
-                onPickQueueFilesAppend = onPickQueueFilesAppend,
-                onClearQueue = onClearQueue,
-                onToggleQueueItem = onToggleQueueItem,
-                onCycleQueueItemType = onCycleQueueItemType,
-                onMoveQueueItem = onMoveQueueItem,
-                onRemoveQueueItem = onRemoveQueueItem,
-                queueBackupBeforeFlash = queueBackupBeforeFlash,
-                onQueueBackupBeforeFlashChange = onQueueBackupBeforeFlashChange,
-                queueWipeCacheAfterZips = queueWipeCacheAfterZips,
-                onQueueWipeCacheChange = onQueueWipeCacheChange,
-                queuePostReboot = queuePostReboot,
-                onQueuePostRebootChange = onQueuePostRebootChange,
-                targetAdbReady = targetAdbReady,
-                targetFastbootReady = targetFastbootReady,
-                targetModeLabel = targetModeLabel,
-                onRequestHostFlashConfirm = { showHostQueueConfirm = true },
-                onExecuteQueueOnTargetOtg = onExecuteQueueOnTargetOtg,
-                onBackupHostPartitions = onBackupHostPartitions,
-                formatBytes = formatBytes
-            )
-
-            4 -> RecoveryAndRomFinderSection(
-                isFa = isFa,
-                isBusy = isBusy,
-                hostProfile = hostSpecProfile,
-                usbTargetProfile = usbTargetSpecProfile,
-                onlineCheckResult = onlineCheckResult,
-                isCheckingOnline = isCheckingOnlineAvail,
-                libraryArtifacts = libraryArtifacts,
-                isFetchingLibrary = isFetchingLibrary,
-                downloadedLibraryItems = downloadedLibraryItems,
-                onCheckOnline = onCheckOnlineAvailability,
-                onFetchLibraryArtifacts = onFetchLibraryArtifacts,
-                onDownloadLibraryArtifact = onDownloadLibraryArtifact,
-                onAddDownloadedToQueue = onAddDownloadedToQueue,
-                onRemoveDownloadedItem = onRemoveDownloadedItem,
-                onOpenWirelessNoOtgTab = onOpenWirelessNoOtgTab,
-                onOpenExternalUrl = onOpenExternalUrl,
-                formatBytes = formatBytes
-            )
-
-            5 -> {
-                MultiBrandFlasherCard(
+        KeepAliveInlineSwitch(
+            selectedKey = activeSubTab,
+            keys = listOf(0, 1, 2, 3),
+            modifier = Modifier.fillMaxWidth()
+        ) { subKey ->
+            when (subKey) {
+                0 -> FlashifyMultiQueueSection(
+                    rt = rt,
                     isFa = isFa,
                     isBusy = isBusy,
-                    targetFastbootReady = targetFastbootReady,
-                    selectedBrand = selectedBrandProfile,
-                    onSelectBrand = onSelectBrandProfile,
-                    lowLevelProbe = lowLevelProbeResult,
-                    fastbootAllVars = fastbootAllVars,
-                    onReadFastbootAllVars = onReadFastbootAllVars,
-                    packageResult = brandPackageResult,
-                    packageSteps = brandPackageSteps,
-                    onPickPackage = onPickBrandPackage,
-                    onClearPackage = onClearBrandPackage,
-                    onToggleStep = onToggleBrandPackageStep,
-                    onFlashPackage = onFlashBrandPackage,
-                    onRunOemCommand = onRunBrandOemCommand,
-                    formatBytes = formatBytes
-                )
-
-                HuaweiAndToolkitSection(
-                    isFa = isFa,
-                    isBusy = isBusy,
-                    targetFastbootReady = targetFastbootReady,
+                    hasHostPrivilegedRoot = hasHostPrivilegedRoot,
+                    queueTargetMode = queueTargetMode,
+                    onQueueTargetModeChange = onQueueTargetModeChange,
+                    queueItems = queueItems,
+                    onPickQueueFilesReplace = onPickQueueFilesReplace,
+                    onPickQueueFilesAppend = onPickQueueFilesAppend,
+                    onClearQueue = onClearQueue,
+                    onToggleQueueItem = onToggleQueueItem,
+                    onCycleQueueItemType = onCycleQueueItemType,
+                    onMoveQueueItem = onMoveQueueItem,
+                    onRemoveQueueItem = onRemoveQueueItem,
+                    queueBackupBeforeFlash = queueBackupBeforeFlash,
+                    onQueueBackupBeforeFlashChange = onQueueBackupBeforeFlashChange,
+                    queueWipeCacheAfterZips = queueWipeCacheAfterZips,
+                    onQueueWipeCacheChange = onQueueWipeCacheChange,
+                    queuePostReboot = queuePostReboot,
+                    onQueuePostRebootChange = onQueuePostRebootChange,
                     targetAdbReady = targetAdbReady,
-                    huaweiFbInfo = huaweiFbInfo,
-                    huaweiUpdateEntries = huaweiUpdateEntries,
-                    huaweiUpdateFileName = huaweiUpdateFileName,
-                    onReadHuaweiFastbootInfo = onReadHuaweiFastbootInfo,
-                    onSendHuaweiUnlockCode = onSendHuaweiUnlockCode,
-                    onPickHuaweiUpdateApp = onPickHuaweiUpdateApp,
-                    onExtractHuaweiEntry = onExtractHuaweiEntry,
-                    onSendHuaweiEntryToFastboot = onSendHuaweiEntryToFastboot,
-                    onHuaweiAdbShortcut = onHuaweiAdbShortcut,
-                    onBridgeAction = onBridgeAction,
-                    onOpenExternalUrl = onOpenExternalUrl,
+                    targetFastbootReady = targetFastbootReady,
+                    targetModeLabel = targetModeLabel,
+                    onRequestHostFlashConfirm = { showHostQueueConfirm = true },
+                    onExecuteQueueOnTargetOtg = onExecuteQueueOnTargetOtg,
+                    onBackupHostPartitions = onBackupHostPartitions,
                     formatBytes = formatBytes
                 )
+
+                1 -> HybridRecoverySection(
+                    isFa = isFa,
+                    isBusy = isBusy,
+                    scope = hybridScope,
+                    onScopeChange = onHybridScopeChange,
+                    snapshot = hybridSnapshot,
+                    discoveredPartitions = hybridPartitions,
+                    mountReport = hybridMountReport,
+                    magiskModules = hybridMagiskModules,
+                    onProbeCapabilities = onProbeHybridCapabilities,
+                    onInstallApkHybrid = onHybridInstallApk,
+                    onPatchAndFlashVbmeta = onHybridPatchFlashVbmeta,
+                    onOpenQueueTab = { onSelectSubTab(0) },
+                    onOpenAdbFastbootTab = { onBridgeAction(InAppBridgeAction.OPEN_ADB_FASTBOOT) },
+                    onOpenTerminalTab = { onSelectSubTab(3) },
+                    onWipeAppCachesNoRoot = onHybridWipeAppCaches,
+                    onWipeCacheAndDalvik = onHybridWipeCacheDalvik,
+                    onWipeDataFactoryReset = onHybridWipeDataReset,
+                    onLoadPartitions = onHybridLoadPartitions,
+                    onBackupPartitions = onHybridBackupPartitions,
+                    onBackupUserApksNoRoot = onHybridBackupUserApks,
+                    onInspectMountsAndSlots = onHybridInspectMounts,
+                    onSwitchAbSlot = onHybridSwitchSlot,
+                    onLoadMagiskModules = onHybridLoadMagiskModules,
+                    onToggleMagiskModule = onHybridToggleMagiskModule,
+                    onDisableAllModules = onHybridDisableAllModules,
+                    onFixSelinuxContexts = onHybridFixSelinux,
+                    onRescueLockscreenDb = onHybridRescueLockscreen,
+                    onExecutePowerAction = onHybridExecutePower
+                )
+
+                2 -> StockRestoreAndPatchSection(
+                    isFa = isFa,
+                    isBusy = isBusy,
+                    hasHostPrivilegedRoot = hasHostPrivilegedRoot,
+                    rootStatus = rootStatus,
+                    hostUnrootProbe = hostUnrootProbe,
+                    onProbeRootAndBackupState = onProbeHostUnrootAndBackups,
+                    blFile = stockBlSlot,
+                    officialApFile = stockOfficialApSlot,
+                    patchedApFile = stockPatchedApSlot,
+                    cpFile = stockCpSlot,
+                    cscFile = stockCscSlot,
+                    officialApInspect = stockOfficialApInspect,
+                    patchedApInspect = stockPatchedApInspect,
+                    extractedBootTar = extractedBootTarResult,
+                    onPickStockSlotFile = onPickStockSlotFile,
+                    onClearStockSlotFile = onClearStockSlotFile,
+                    onExtractBootTarFromAp = onExtractBootTarFromAp,
+                    onLaunchRootManager = onLaunchRootManagerApp,
+                    onRoutePackageToFlashTab = onRouteStockPackageToFlashTab,
+                    selfBootFile = selfRestoreBootSlot,
+                    selfStockRomZip = selfRestoreRomZipSlot,
+                    selfOptionalMagiskZip = selfRestoreMagiskZipSlot,
+                    onPickSelfRestoreFile = onPickSelfRestoreFile,
+                    onClearSelfRestoreFile = onClearSelfRestoreFile,
+                    onExecuteCleanSelfRestore = onExecuteCleanSelfRestore,
+                    formatBytes = formatBytes
+                )
+
+                else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ProTargetScopeCard(
+                        isFa = isFa,
+                        onTargetOtg = proTargetOtg,
+                        onTargetOtgChange = onProTargetOtgChange
+                    )
+                    KnoxSpooferCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        knoxReport = knoxReport,
+                        onInspectKnox = onInspectKnox,
+                        onApplyKnoxSpoof = onApplyKnoxSpoof,
+                        onRevertKnoxSpoof = onRevertKnoxSpoof
+                    )
+                    AntiImeiVitalBackupCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        vitalBackupSummary = vitalBackupSummary,
+                        onRunVitalBackup = onRunVitalBackup
+                    )
+                    BootloopAnalyzerCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        bootloopDiagnosis = bootloopDiagnosis,
+                        onRunBootloopAnalyzer = onRunBootloopAnalyzer
+                    )
+                    TerminalEmulatorSection(
+                        isFa = isFa,
+                        sessions = terminalSessions,
+                        activeSessionId = activeTerminalSessionId,
+                        targetAdbReady = targetAdbReady,
+                        hasHostRoot = hasHostPrivilegedRoot,
+                        shizukuReady = shizukuStatus.isReady,
+                        macros = terminalMacros,
+                        onSelectSession = onSelectTerminalSession,
+                        onCreateSession = onCreateTerminalSession,
+                        onCloseSession = onCloseTerminalSession,
+                        onChangeSessionMode = onChangeTerminalMode,
+                        onRunCommand = onRunTerminalCommand,
+                        onClearSession = onClearTerminalSession,
+                        onCancelSession = onCancelTerminalSession,
+                        onRunMacro = onRunTerminalMacro,
+                        onSaveMacro = onSaveTerminalMacro,
+                        onDeleteMacro = onDeleteTerminalMacro
+                    )
+                }
             }
-
-            6 -> PeerLinkSection(
-                isFa = isFa,
-                isBusy = isBusy,
-                operationMode = peerOperationMode,
-                onOperationModeChange = onPeerOperationModeChange,
-                targetAdbReady = targetAdbReady,
-                listenerActive = peerListenerActive,
-                listenerPort = peerListenerPort,
-                listenerPin = peerListenerPin,
-                localIpList = peerLocalIpList,
-                allowRemoteControl = peerAllowRemoteControl,
-                onAllowRemoteControlChange = onPeerAllowRemoteControlChange,
-                onRegeneratePin = onPeerRegeneratePin,
-                onToggleListener = onPeerToggleListener,
-                receivedFiles = peerReceivedFiles,
-                onOpenQueueTab = { onSelectSubTab(3) },
-                discoveredPeers = peerDiscoveredPeers,
-                isScanningPeers = peerIsScanning,
-                onScanPeers = onPeerScanPeers,
-                peerHostInput = peerHostInput,
-                onPeerHostInputChange = onPeerHostInputChange,
-                peerPortInput = peerPortInput,
-                onPeerPortInputChange = onPeerPortInputChange,
-                peerPinInput = peerPinInput,
-                onPeerPinInputChange = onPeerPinInputChange,
-                connectedPeerInfo = peerConnectedInfo,
-                onConnectPeer = onPeerConnect,
-                onDisconnectPeer = onPeerDisconnect,
-                onLoadPeerCodenameInLibrary = onPeerLoadCodenameInLibrary,
-                enabledQueueCount = queueItems.count { it.enabled },
-                onPickAndSendFileToPeer = onPeerPickAndSendFile,
-                onSendEnabledQueueToPeer = onPeerSendEnabledQueue,
-                onSendRemoteRebootToPeer = onPeerSendRemoteReboot,
-                peerShellOutput = peerShellOutput,
-                onSendRemoteShellToPeer = onPeerSendRemoteShell,
-                onExportSelfApk = onPeerExportSelfApk,
-                onInstallSelfViaOtgAdb = onPeerInstallSelfViaOtgAdb,
-                formatBytes = formatBytes
-            )
-
-            7 -> OtgMonitorAndParsersSection(
-                isFa = isFa,
-                isBusy = isBusy,
-                targetAdbReady = targetAdbReady,
-                screenshotBytes = otgScreenshotBytes,
-                targetTelemetryText = otgTelemetryText,
-                onCaptureScreenAndTelemetry = onCaptureOtgScreenAndTelemetry,
-                onSaveScreenshotToPictures = onSaveOtgScreenshot,
-                onSendRemoteInput = onSendOtgRemoteInput,
-                logcatText = otgLogcatText,
-                logcatPriority = otgLogcatPriority,
-                onLogcatPriorityChange = onOtgLogcatPriorityChange,
-                logcatFilter = otgLogcatFilter,
-                onLogcatFilterChange = onOtgLogcatFilterChange,
-                onRefreshLogcat = onRefreshOtgLogcat,
-                onClearLogcat = onClearOtgLogcat,
-                onExportLogcat = onExportOtgLogcat,
-                parsedPackageReport = parsedPackageReport,
-                onPickFirmwareOrKernelPackage = onPickFirmwareOrKernelPackage,
-                onExtractPacEntry = onExtractPacEntry,
-                checksumReport = fileChecksumReport,
-                onPickFileForChecksum = onPickFileForChecksum,
-                usbDescriptorReport = usbDescriptorReport,
-                onInspectAttachedUsbDescriptors = onInspectAttachedUsbDescriptors,
-                formatBytes = formatBytes
-            )
-
-            else -> StockRestoreAndPatchSection(
-                isFa = isFa,
-                isBusy = isBusy,
-                hasHostPrivilegedRoot = hasHostPrivilegedRoot,
-                rootStatus = rootStatus,
-                hostUnrootProbe = hostUnrootProbe,
-                onProbeRootAndBackupState = onProbeHostUnrootAndBackups,
-                blFile = stockBlSlot,
-                officialApFile = stockOfficialApSlot,
-                patchedApFile = stockPatchedApSlot,
-                cpFile = stockCpSlot,
-                cscFile = stockCscSlot,
-                officialApInspect = stockOfficialApInspect,
-                patchedApInspect = stockPatchedApInspect,
-                extractedBootTar = extractedBootTarResult,
-                onPickStockSlotFile = onPickStockSlotFile,
-                onClearStockSlotFile = onClearStockSlotFile,
-                onExtractBootTarFromAp = onExtractBootTarFromAp,
-                onLaunchRootManager = onLaunchRootManagerApp,
-                onRoutePackageToFlashTab = onRouteStockPackageToFlashTab,
-                selfBootFile = selfRestoreBootSlot,
-                selfStockRomZip = selfRestoreRomZipSlot,
-                selfOptionalMagiskZip = selfRestoreMagiskZipSlot,
-                onPickSelfRestoreFile = onPickSelfRestoreFile,
-                onClearSelfRestoreFile = onClearSelfRestoreFile,
-                onExecuteCleanSelfRestore = onExecuteCleanSelfRestore,
-                formatBytes = formatBytes
-            )
         }
     }
 
@@ -1121,7 +848,7 @@ fun RootAndToolkitTab(
 }
 
 @Composable
-internal fun SubSectionButton(
+fun SubSectionButton(
     selected: Boolean,
     label: String,
     onClick: () -> Unit,
@@ -1559,7 +1286,7 @@ private fun FlashifyMultiQueueSection(
 }
 
 @Composable
-private fun RecoveryAndRomFinderSection(
+fun RecoveryAndRomFinderSection(
     isFa: Boolean,
     isBusy: Boolean,
     hostProfile: DeviceSpecProfile,
@@ -2280,7 +2007,7 @@ private fun RecoveryAndRomFinderSection(
 }
 
 @Composable
-private fun MultiBrandFlasherCard(
+fun MultiBrandFlasherCard(
     isFa: Boolean,
     isBusy: Boolean,
     targetFastbootReady: Boolean,
@@ -2700,7 +2427,7 @@ private fun MultiBrandFlasherCard(
 }
 
 @Composable
-private fun HuaweiAndToolkitSection(
+fun HuaweiServiceCard(
     isFa: Boolean,
     isBusy: Boolean,
     targetFastbootReady: Boolean,
@@ -2714,13 +2441,9 @@ private fun HuaweiAndToolkitSection(
     onExtractHuaweiEntry: (HuaweiUpdatePartitionEntry) -> Unit,
     onSendHuaweiEntryToFastboot: (HuaweiUpdatePartitionEntry) -> Unit,
     onHuaweiAdbShortcut: (String) -> Unit,
-    onBridgeAction: (InAppBridgeAction) -> Unit,
-    onOpenExternalUrl: (String) -> Unit,
     formatBytes: (Long) -> String
 ) {
     var unlockCodeInput by remember { mutableStateOf("") }
-    var selectedCategory by remember { mutableStateOf(RepairToolCategory.ALL) }
-    var toolkitSearch by remember { mutableStateOf("") }
 
     // 1) Huawei & Honor Dedicated Card
     Card(
@@ -2926,12 +2649,52 @@ private fun HuaweiAndToolkitSection(
             }
         }
     }
+}
 
-    // 2) Comprehensive Mobile Repair Tools, Boxes & Dongles Hub
-    val filteredTools = remember(selectedCategory, toolkitSearch) {
-        RepairToolkitCatalog.filterTools(selectedCategory, toolkitSearch)
+@Composable
+fun KeepAliveInlineSwitch(
+    selectedKey: Int,
+    keys: List<Int>,
+    modifier: Modifier = Modifier,
+    content: @Composable (Int) -> Unit
+) {
+    val visited = remember { mutableStateMapOf<Int, Boolean>() }
+    visited[selectedKey] = true
+    val activeOrder = keys.filter { visited[it] == true }
+
+    Layout(
+        modifier = modifier,
+        content = {
+            activeOrder.forEach { tabKey ->
+                key(tabKey) {
+                    Box(modifier = Modifier.fillMaxWidth()) {
+                        content(tabKey)
+                    }
+                }
+            }
+        }
+    ) { measurables, constraints ->
+        val activeIdx = activeOrder.indexOf(selectedKey)
+        val activePlaceable = if (activeIdx in measurables.indices) {
+            measurables[activeIdx].measure(constraints)
+        } else null
+        layout(
+            width = activePlaceable?.width ?: constraints.minWidth,
+            height = activePlaceable?.height ?: constraints.minHeight
+        ) {
+            activePlaceable?.placeRelative(0, 0)
+        }
     }
+}
 
+@Composable
+private fun RepairBoxesDirectoryFilterHeader(
+    isFa: Boolean,
+    selectedCategory: RepairToolCategory,
+    onSelectCategory: (RepairToolCategory) -> Unit,
+    toolkitSearch: String,
+    onToolkitSearchChange: (String) -> Unit
+) {
     Card(
         colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
         shape = RoundedCornerShape(16.dp),
@@ -2968,7 +2731,7 @@ private fun HuaweiAndToolkitSection(
 
             OutlinedTextField(
                 value = toolkitSearch,
-                onValueChange = { toolkitSearch = it },
+                onValueChange = onToolkitSearchChange,
                 label = { Text(if (isFa) "جستجوی باکس، ابزار یا برند (مثل Chimera, Huawei, MTK, QFIL)" else "Search box, tool or brand", fontSize = 11.sp, maxLines = 1) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
@@ -2986,7 +2749,7 @@ private fun HuaweiAndToolkitSection(
                     val lbl = if (isFa) cat.labelFa else cat.labelEn
                     if (sel) {
                         Button(
-                            onClick = { selectedCategory = cat },
+                            onClick = { onSelectCategory(cat) },
                             colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2)),
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier.height(32.dp)
@@ -2995,7 +2758,7 @@ private fun HuaweiAndToolkitSection(
                         }
                     } else {
                         OutlinedButton(
-                            onClick = { selectedCategory = cat },
+                            onClick = { onSelectCategory(cat) },
                             contentPadding = PaddingValues(horizontal = 10.dp, vertical = 4.dp),
                             modifier = Modifier.height(32.dp)
                         ) {
@@ -3004,78 +2767,144 @@ private fun HuaweiAndToolkitSection(
                     }
                 }
             }
+        }
+    }
+}
 
-            filteredTools.forEach { tool ->
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF0F172A), RoundedCornerShape(12.dp))
-                        .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
-                        .padding(10.dp)
-                ) {
-                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceBetween,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Text(
-                                text = tool.name,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                color = Color.White,
-                                modifier = Modifier.weight(1f)
-                            )
-                            Text(
-                                text = if (tool.isFree) (if (isFa) "رایگان" else "FREE") else (if (isFa) "تخصصی/پولی" else "PRO"),
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = if (tool.isFree) Color(0xFF34D399) else Color(0xFFFBBF24)
-                            )
-                        }
+@Composable
+private fun RepairBoxToolItemCard(
+    tool: com.otgflashtool.app.tools.RepairToolEntry,
+    isFa: Boolean,
+    onBridgeAction: (InAppBridgeAction) -> Unit,
+    onOpenExternalUrl: (String) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0F172A), RoundedCornerShape(12.dp))
+            .border(1.dp, Color(0xFF1E293B), RoundedCornerShape(12.dp))
+            .padding(10.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = tool.name,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 12.sp,
+                    color = Color.White,
+                    modifier = Modifier.weight(1f)
+                )
+                Text(
+                    text = if (tool.isFree) (if (isFa) "رایگان" else "FREE") else (if (isFa) "تخصصی/پولی" else "PRO"),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = if (tool.isFree) Color(0xFF34D399) else Color(0xFFFBBF24)
+                )
+            }
+            Text(
+                text = "${tool.supportedScope} · ${if (isFa) tool.licenseNoteFa else tool.licenseNoteEn}",
+                fontSize = 10.sp,
+                color = Color(0xFF60A5FA)
+            )
+            Text(
+                text = if (isFa) tool.descFa else tool.descEn,
+                fontSize = 11.sp,
+                color = Color(0xFFCBD5E1),
+                lineHeight = 16.sp
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                if (tool.bridgeAction != null) {
+                    Button(
+                        onClick = { onBridgeAction(tool.bridgeAction) },
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                        modifier = Modifier.weight(1.3f).height(32.dp)
+                    ) {
                         Text(
-                            text = "${tool.supportedScope} · ${if (isFa) tool.licenseNoteFa else tool.licenseNoteEn}",
+                            text = if (isFa) tool.bridgeLabelFa else tool.bridgeLabelEn,
                             fontSize = 10.sp,
-                            color = Color(0xFF60A5FA)
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text(
-                            text = if (isFa) tool.descFa else tool.descEn,
-                            fontSize = 11.sp,
-                            color = Color(0xFFCBD5E1),
-                            lineHeight = 16.sp
-                        )
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            if (tool.bridgeAction != null) {
-                                Button(
-                                    onClick = { onBridgeAction(tool.bridgeAction) },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                    modifier = Modifier.weight(1.3f).height(32.dp)
-                                ) {
-                                    Text(
-                                        text = if (isFa) tool.bridgeLabelFa else tool.bridgeLabelEn,
-                                        fontSize = 10.sp,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                }
-                            }
-                            OutlinedButton(
-                                onClick = { onOpenExternalUrl(tool.officialUrl) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                                modifier = Modifier.weight(0.7f).height(32.dp)
-                            ) {
-                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (isFa) "سایت رسمی" else "Website", fontSize = 10.sp, maxLines = 1)
-                            }
-                        }
                     }
                 }
+                OutlinedButton(
+                    onClick = { onOpenExternalUrl(tool.officialUrl) },
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                    modifier = Modifier.weight(0.7f).height(32.dp)
+                ) {
+                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(13.dp))
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(if (isFa) "سایت رسمی" else "Website", fontSize = 10.sp, maxLines = 1)
+                }
             }
+        }
+    }
+}
+
+fun LazyListScope.repairBoxesDirectoryItems(
+    isFa: Boolean,
+    selectedCategory: RepairToolCategory,
+    onSelectCategory: (RepairToolCategory) -> Unit,
+    toolkitSearch: String,
+    onToolkitSearchChange: (String) -> Unit,
+    filteredTools: List<com.otgflashtool.app.tools.RepairToolEntry>,
+    onBridgeAction: (InAppBridgeAction) -> Unit,
+    onOpenExternalUrl: (String) -> Unit
+) {
+    item(key = "repair_boxes_header") {
+        RepairBoxesDirectoryFilterHeader(
+            isFa = isFa,
+            selectedCategory = selectedCategory,
+            onSelectCategory = onSelectCategory,
+            toolkitSearch = toolkitSearch,
+            onToolkitSearchChange = onToolkitSearchChange
+        )
+    }
+    items(items = filteredTools, key = { it.name }) { tool ->
+        RepairBoxToolItemCard(
+            tool = tool,
+            isFa = isFa,
+            onBridgeAction = onBridgeAction,
+            onOpenExternalUrl = onOpenExternalUrl
+        )
+    }
+}
+
+@Composable
+fun RepairBoxesDirectoryCard(
+    isFa: Boolean,
+    onBridgeAction: (InAppBridgeAction) -> Unit,
+    onOpenExternalUrl: (String) -> Unit
+) {
+    var selectedCategory by remember { mutableStateOf(RepairToolCategory.ALL) }
+    var toolkitSearch by remember { mutableStateOf("") }
+    val filteredTools = remember(selectedCategory, toolkitSearch) {
+        RepairToolkitCatalog.filterTools(selectedCategory, toolkitSearch)
+    }
+
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        RepairBoxesDirectoryFilterHeader(
+            isFa = isFa,
+            selectedCategory = selectedCategory,
+            onSelectCategory = { selectedCategory = it },
+            toolkitSearch = toolkitSearch,
+            onToolkitSearchChange = { toolkitSearch = it }
+        )
+        filteredTools.forEach { tool ->
+            RepairBoxToolItemCard(
+                tool = tool,
+                isFa = isFa,
+                onBridgeAction = onBridgeAction,
+                onOpenExternalUrl = onOpenExternalUrl
+            )
         }
     }
 }

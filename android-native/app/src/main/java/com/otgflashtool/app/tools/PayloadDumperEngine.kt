@@ -200,11 +200,14 @@ object PayloadDumperEngine {
                             raf.setLength(partition.sizeBytes)
                         }
                         for ((opIdx, op) in partition.operations.withIndex()) {
-                            if (isCancelled()) throw IllegalStateException("استخراج توسط کاربر لغو شد.")
+                            if (isCancelled()) throw java.util.concurrent.CancellationException("استخراج توسط کاربر لغو شد.")
                             onProgress(opIdx + 1, totalOps)
 
                             if (op.type == OP_ZERO) {
                                 for (ext in op.dstExtents) {
+                                    if (ext.startBlock < 0L || ext.numBlocks < 0L) {
+                                        throw IllegalStateException("بازه نامعتبر در پارتیشن ${partition.name}")
+                                    }
                                     raf.seek(ext.startBlock * blockSize)
                                     for (b in 0L until ext.numBlocks) {
                                         raf.write(zeroBlock)
@@ -233,6 +236,9 @@ object PayloadDumperEngine {
 
                             rawStream.use { stream ->
                                 for (ext in op.dstExtents) {
+                                    if (ext.startBlock < 0L || ext.numBlocks < 0L) {
+                                        throw IllegalStateException("بازه نامعتبر در پارتیشن ${partition.name}")
+                                    }
                                     var remaining = ext.numBlocks * blockSize
                                     raf.seek(ext.startBlock * blockSize)
                                     while (remaining > 0L) {
@@ -255,6 +261,7 @@ object PayloadDumperEngine {
             resolver.openOutputStream(destUri, "w")?.use { outStream ->
                 tempOut.inputStream().use { inStream ->
                     while (true) {
+                        if (isCancelled()) throw java.util.concurrent.CancellationException("استخراج توسط کاربر لغو شد.")
                         val n = inStream.read(ioBuf)
                         if (n <= 0) break
                         md.update(ioBuf, 0, n)
@@ -312,12 +319,21 @@ object PayloadDumperEngine {
         fun skipField(wireType: Int) {
             when (wireType) {
                 0 -> readVarint()
-                1 -> pos += 8
-                2 -> {
-                    val len = readVarint().toInt()
-                    pos += len
+                1 -> {
+                    if (pos + 8 > end) throw IllegalStateException("Unexpected EOF in fixed64")
+                    pos += 8
                 }
-                5 -> pos += 4
+                2 -> {
+                    val lenLong = readVarint()
+                    if (lenLong < 0L || lenLong > (end - pos).toLong()) {
+                        throw IllegalStateException("Invalid protobuf skip len=$lenLong")
+                    }
+                    pos += lenLong.toInt()
+                }
+                5 -> {
+                    if (pos + 4 > end) throw IllegalStateException("Unexpected EOF in fixed32")
+                    pos += 4
+                }
                 else -> throw IllegalStateException("Unsupported wireType=$wireType")
             }
         }

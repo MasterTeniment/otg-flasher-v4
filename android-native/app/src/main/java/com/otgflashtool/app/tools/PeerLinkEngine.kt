@@ -456,6 +456,8 @@ object PeerLinkEngine {
                             )
                         }
                     }
+                }.onFailure { err ->
+                    onLog("PeerLink Client Error (${sock.inetAddress?.hostAddress ?: "?"}): ${err.message}")
                 }
             }
         }
@@ -516,17 +518,22 @@ object PeerLinkEngine {
                 }.getOrNull()?.takeIf { it.exists() && it.canWrite() }
                     ?: File(context.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: context.filesDir, "PeerReceived").apply { mkdirs() }
                 val dest = File(dir, fileName)
-                FileOutputStream(dest).use { out ->
-                    while (remaining > 0L) {
-                        val toRead = minOf(remaining, buffer.size.toLong()).toInt()
-                        val n = dis.read(buffer, 0, toRead)
-                        if (n < 0) throw IllegalStateException("اتصال حین دریافت فایل قطع شد.")
-                        out.write(buffer, 0, n)
-                        digest.update(buffer, 0, n)
-                        remaining -= n
-                        written += n
+                try {
+                    FileOutputStream(dest).use { out ->
+                        while (remaining > 0L) {
+                            val toRead = minOf(remaining, buffer.size.toLong()).toInt()
+                            val n = dis.read(buffer, 0, toRead)
+                            if (n < 0) throw IllegalStateException("اتصال حین دریافت فایل قطع شد.")
+                            out.write(buffer, 0, n)
+                            digest.update(buffer, 0, n)
+                            remaining -= n
+                            written += n
+                        }
+                        out.flush()
                     }
-                    out.flush()
+                } catch (t: Throwable) {
+                    runCatching { dest.delete() }
+                    throw t
                 }
                 resultUri = Uri.fromFile(dest)
                 savedLabel = dest.absolutePath
@@ -534,6 +541,11 @@ object PeerLinkEngine {
 
             val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
             if (expectedSha256.isNotBlank() && !actualSha.equals(expectedSha256, ignoreCase = true)) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    runCatching { context.contentResolver.delete(resultUri, null, null) }
+                } else {
+                    runCatching { File(savedLabel).delete() }
+                }
                 throw IllegalStateException("خطای SHA-256 در فایل دریافتی ($fileName)!")
             }
 
@@ -622,9 +634,11 @@ object PeerLinkEngine {
                     val raw = String(packet.data, 0, packet.length, Charsets.UTF_8)
                     val json = JSONObject(raw)
                     if (json.optString("app") != "OTGFlashTool") continue
+                    val peerPort = json.optInt("port", DEFAULT_TCP_PORT)
+                    if (peerPort !in 1..65535) continue
                     val peer = DiscoveredPeer(
                         ip = senderIp,
-                        port = json.optInt("port", DEFAULT_TCP_PORT),
+                        port = peerPort,
                         deviceLabel = json.optString("label", senderIp),
                         codename = json.optString("codename", ""),
                         appVersion = json.optString("ver", "?"),

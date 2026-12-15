@@ -87,7 +87,8 @@ object ChipsetUnbrickEngine {
         try {
             val rxBuf = ByteArray(4096)
             var len = binding.connection.bulkTransfer(binding.epIn, rxBuf, rxBuf.size, 2000)
-            if (len < 0) {
+            val preCmd = if (len >= 4) ByteBuffer.wrap(rxBuf, 0, len).order(ByteOrder.LITTLE_ENDIAN).getInt(0) else -1
+            if (len < 0 || preCmd == 0x0B) {
                 // Attempt switching from Command Mode back to Image Transfer mode
                 onLog("درخواست سوئیچ Sahara به حالت انتقال Programmer (SWITCH_MODE)...")
                 val sw = ByteBuffer.allocate(12).order(ByteOrder.LITTLE_ENDIAN)
@@ -122,7 +123,7 @@ object ChipsetUnbrickEngine {
             FileInputStream(tempProg).use { fis ->
                 val channel = fis.channel
                 while (true) {
-                    if (isCancelled()) throw IllegalStateException("عملیات توسط کاربر لغو شد.")
+                    if (isCancelled()) throw java.util.concurrent.CancellationException("عملیات توسط کاربر لغو شد.")
                     val pktLen = binding.connection.bulkTransfer(binding.epIn, rxBuf, rxBuf.size, 6000)
                     if (pktLen < 8) throw IllegalStateException("قطع ارتباط در حین انتقال Firehose (len=$pktLen)")
                     val bb = ByteBuffer.wrap(rxBuf, 0, pktLen).order(ByteOrder.LITTLE_ENDIAN)
@@ -130,8 +131,12 @@ object ChipsetUnbrickEngine {
 
                     when (cmd) {
                         SAHARA_READ_DATA_ID -> {
+                            if (pktLen < 20) throw IllegalStateException("بسته ناقص SAHARA_READ_DATA (len=$pktLen)")
                             val offset = bb.getInt(12).toLong() and 0xFFFFFFFFL
                             val reqLen = bb.getInt(16)
+                            if (reqLen !in 1..(4 * 1024 * 1024) || offset < 0L || offset >= totalSize) {
+                                throw IllegalStateException("درخواست نامعتبر Sahara (offset=$offset, len=$reqLen)")
+                            }
                             val chunk = ByteArray(reqLen)
                             channel.position(offset)
                             val readBuf = ByteBuffer.wrap(chunk)
@@ -145,8 +150,13 @@ object ChipsetUnbrickEngine {
                         }
 
                         SAHARA_READ_DATA_64_ID -> {
+                            if (pktLen < 32) throw IllegalStateException("بسته ناقص SAHARA_READ_DATA_64 (len=$pktLen)")
                             val offset = bb.getLong(16)
-                            val reqLen = bb.getLong(24).toInt()
+                            val reqLenLong = bb.getLong(24)
+                            if (reqLenLong !in 1L..(4L * 1024L * 1024L) || offset < 0L || offset >= totalSize) {
+                                throw IllegalStateException("درخواست نامعتبر Sahara64 (offset=$offset, len=$reqLenLong)")
+                            }
+                            val reqLen = reqLenLong.toInt()
                             val chunk = ByteArray(reqLen)
                             channel.position(offset)
                             val readBuf = ByteBuffer.wrap(chunk)
@@ -160,6 +170,7 @@ object ChipsetUnbrickEngine {
                         }
 
                         SAHARA_END_IMAGE_TX_ID -> {
+                            if (pktLen < 16) throw IllegalStateException("بسته ناقص SAHARA_END_IMAGE_TX (len=$pktLen)")
                             val status = bb.getInt(12)
                             if (status != 0) {
                                 throw IllegalStateException("BootROM چیپست فایل Firehose را رد کرد (Sahara status=0x${status.toString(16)}) — فایل امضای صحیح همین مدل نیست.")

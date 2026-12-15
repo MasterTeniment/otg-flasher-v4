@@ -368,7 +368,8 @@ object MultiAppToolboxEngine {
             for (i in 0 until fileCount) {
                 val sizePrefix = readExactOrLess(bis, 4)
                 if (sizePrefix.size < 4) break
-                val structSize = readLeInt(sizePrefix, 0).coerceIn(1560, 4096)
+                val structSize = readLeInt(sizePrefix, 0)
+                if (structSize < 1560 || structSize > 4096) break
                 val remain = structSize - 4
                 val body = readExactOrLess(bis, remain)
                 if (body.size < remain) break
@@ -437,12 +438,17 @@ object MultiAppToolboxEngine {
                 }
                 val itemUri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                     ?: throw IllegalStateException("ساخت فایل خروجی در Downloads ناموفق بود.")
-                context.contentResolver.openOutputStream(itemUri)?.use { out ->
-                    copyBounded(bis, out, entry.fileSize)
-                } ?: throw IllegalStateException("امکان نوشتن در MediaStore وجود ندارد.")
-                values.clear()
-                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-                context.contentResolver.update(itemUri, values, null, null)
+                try {
+                    context.contentResolver.openOutputStream(itemUri)?.use { out ->
+                        copyBounded(bis, out, entry.fileSize)
+                    } ?: throw IllegalStateException("امکان نوشتن در MediaStore وجود ندارد.")
+                    values.clear()
+                    values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                    context.contentResolver.update(itemUri, values, null, null)
+                } catch (t: Throwable) {
+                    runCatching { context.contentResolver.delete(itemUri, null, null) }
+                    throw t
+                }
                 return "Downloads/OTGFlashTool/PAC_Extract/$safeName"
             } else {
                 @Suppress("DEPRECATION")
@@ -730,11 +736,16 @@ object MultiAppToolboxEngine {
             }
             val uri = context.contentResolver.insert(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("خطا در ثبت تصویر در گالری.")
-            context.contentResolver.openOutputStream(uri)?.use { it.write(pngBytes) }
-                ?: throw IllegalStateException("امکان نوشتن PNG وجود ندارد.")
-            values.clear()
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            context.contentResolver.update(uri, values, null, null)
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(pngBytes) }
+                    ?: throw IllegalStateException("امکان نوشتن PNG وجود ندارد.")
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                context.contentResolver.update(uri, values, null, null)
+            } catch (t: Throwable) {
+                runCatching { context.contentResolver.delete(uri, null, null) }
+                throw t
+            }
             return "Pictures/OTGFlashTool/$name"
         } else {
             @Suppress("DEPRECATION")
@@ -761,11 +772,16 @@ object MultiAppToolboxEngine {
             }
             val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
                 ?: throw IllegalStateException("خطا در ایجاد فایل Logcat در Downloads.")
-            context.contentResolver.openOutputStream(uri)?.use { it.write(payload) }
-                ?: throw IllegalStateException("امکان نوشتن Logcat وجود ندارد.")
-            values.clear()
-            values.put(MediaStore.MediaColumns.IS_PENDING, 0)
-            context.contentResolver.update(uri, values, null, null)
+            try {
+                context.contentResolver.openOutputStream(uri)?.use { it.write(payload) }
+                    ?: throw IllegalStateException("امکان نوشتن Logcat وجود ندارد.")
+                values.clear()
+                values.put(MediaStore.MediaColumns.IS_PENDING, 0)
+                context.contentResolver.update(uri, values, null, null)
+            } catch (t: Throwable) {
+                runCatching { context.contentResolver.delete(uri, null, null) }
+                throw t
+            }
             return "Downloads/OTGFlashTool/$name"
         } else {
             @Suppress("DEPRECATION")

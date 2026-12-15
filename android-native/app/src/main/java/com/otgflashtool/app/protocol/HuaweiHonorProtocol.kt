@@ -168,7 +168,8 @@ object HuaweiHonorProtocol {
         sourceUri: Uri,
         entry: HuaweiUpdatePartitionEntry,
         destUri: Uri,
-        onProgress: (Long, Long) -> Unit
+        onProgress: (Long, Long) -> Unit,
+        isCancelled: () -> Boolean = { false }
     ): Long {
         resolver.openInputStream(sourceUri)?.use { raw ->
             val stream = BufferedInputStream(raw, 128 * 1024)
@@ -177,14 +178,19 @@ object HuaweiHonorProtocol {
                 val buf = ByteArray(128 * 1024)
                 var remaining = entry.dataSize
                 var written = 0L
+                var lastEmit = 0L
                 while (remaining > 0L) {
+                    if (isCancelled()) throw java.util.concurrent.CancellationException("استخراج UPDATE.APP لغو شد.")
                     val toRead = minOf(buf.size.toLong(), remaining).toInt()
                     val r = stream.read(buf, 0, toRead)
                     if (r <= 0) break
                     out.write(buf, 0, r)
                     written += r.toLong()
                     remaining -= r.toLong()
-                    onProgress(written, entry.dataSize)
+                    if (written - lastEmit >= 256 * 1024L || remaining == 0L) {
+                        lastEmit = written
+                        onProgress(written, entry.dataSize)
+                    }
                 }
                 out.flush()
                 return written

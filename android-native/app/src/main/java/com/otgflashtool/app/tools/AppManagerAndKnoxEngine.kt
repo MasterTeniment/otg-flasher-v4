@@ -111,7 +111,10 @@ object AppManagerAndKnoxEngine {
                     fileName = fileName,
                     fileSize = fileSize,
                     onLog = onLog,
-                    onProgress = { s, t -> onProgress(s.toInt(), maxOf(1, t.toInt())) },
+                    onProgress = { s, t ->
+                        val scaled = if (t > 0L) ((s * 1000L) / t).toInt().coerceIn(0, 1000) else 0
+                        onProgress(scaled, 1000)
+                    },
                     isCancelled = isCancelled
                 )
             }
@@ -143,7 +146,7 @@ object AppManagerAndKnoxEngine {
                     val buf = ByteArray(64 * 1024)
                     var idx = 0
                     while (true) {
-                        if (isCancelled()) throw IllegalStateException("لغو شد.")
+                        if (isCancelled()) throw java.util.concurrent.CancellationException("لغو شد.")
                         val entry = zis.nextEntry ?: break
                         if (!entry.isDirectory && entry.name.lowercase(Locale.US).endsWith(".apk")) {
                             idx += 1
@@ -179,25 +182,32 @@ object AppManagerAndKnoxEngine {
                     ?: throw IllegalStateException("ایجاد نشست نصب Split APK ناموفق: $createOut")
 
                 adb.shell("mkdir -p /data/local/tmp/otg_splits", 6000)
+                var committed = false
                 try {
                     extractedApks.forEachIndexed { i, f ->
                         if (isCancelled()) {
-                            runCatching { adb.shell("pm install-abandon $sessionId", 5000) }
-                            throw IllegalStateException("لغو شد.")
+                            throw java.util.concurrent.CancellationException("لغو شد.")
                         }
                         onProgress(i + 1, extractedApks.size)
                         val remote = "/data/local/tmp/otg_splits/${f.name}"
                         adb.pushUri(resolver, Uri.fromFile(f), remote, f.length(), onLog = {}, onProgress = { _, _ -> }, isCancelled = isCancelled)
                         val wrOut = adb.shell("pm install-write -S ${f.length()} $sessionId ${f.name} '$remote'", 30000).trim()
                         onLog("install-write [${i + 1}/${extractedApks.size}]: ${f.name} -> $wrOut")
+                        if (wrOut.contains("Failure", ignoreCase = true) || wrOut.contains("Exception", ignoreCase = true)) {
+                            throw IllegalStateException("خطای write بسته Split: $wrOut")
+                        }
                     }
                     val commitOut = adb.shell("pm install-commit $sessionId", 60000).trim()
                     onLog("pm install-commit: $commitOut")
                     if (!commitOut.contains("Success", ignoreCase = true)) {
                         throw IllegalStateException("خطای نهایی Commit: $commitOut")
                     }
+                    committed = true
                     return "نصب Split APK (${extractedApks.size} فایل) روی گوشی دوم کامل شد ✅"
                 } finally {
+                    if (!committed) {
+                        runCatching { adb.shell("pm install-abandon $sessionId", 5000) }
+                    }
                     runCatching { adb.shell("rm -rf /data/local/tmp/otg_splits", 5000) }
                 }
             } else {
@@ -238,7 +248,7 @@ object AppManagerAndKnoxEngine {
         activeAdb: AdbProtocol?
     ): List<InstalledPackageItem> {
         val enabledFlag = if (includeSystem) "" else "-3"
-        val script = "pm list packages -e $enabledFlag 2>/dev/null | sed 's/^package://' | sort; echo '---DISABLED---'; pm list packages -d 2>/dev/null | sed 's/^package://' | sort"
+        val script = "pm list packages -e $enabledFlag 2>/dev/null | sed 's/^package://' | sort; echo '---DISABLED---'; pm list packages -d $enabledFlag 2>/dev/null | sed 's/^package://' | sort"
         val res = runTargetOrHost(context, onTargetOtg, rootGranted, activeAdb, script, 20L)
         if (!res.isSuccess && res.stdout.isBlank()) throw IllegalStateException(res.stderr.ifBlank { "خطا در خواندن لیست بسته‌ها" })
 
@@ -267,10 +277,13 @@ object AppManagerAndKnoxEngine {
     ): String {
         val clean = packageName.trim().replace(Regex("[^A-Za-z0-9._]"), "")
         if (clean.isBlank()) throw IllegalArgumentException("نام پکیج معتبر نیست")
-        val script = "pm uninstall -k --user 0 '$clean' 2>&1 || pm disable-user --user 0 '$clean' 2>&1"
+        val script = "OUT=$(pm uninstall -k --user 0 '$clean' 2>&1); echo \"\$OUT\"; case \"\$OUT\" in *Success*) ;; *) pm disable-user --user 0 '$clean' 2>&1 ;; esac"
         val res = runTargetOrHost(context, onTargetOtg, rootGranted, activeAdb, script, 15L)
         onLog("Debloat [$clean]: ${res.combined}")
-        if (res.combined.contains("Failure", ignoreCase = true) && !res.combined.contains("Success", ignoreCase = true) && !res.combined.contains("new state: disabled", ignoreCase = true)) {
+        if (!res.combined.contains("Success", ignoreCase = true) &&
+            !res.combined.contains("new state: disabled", ignoreCase = true) &&
+            res.combined.contains("Failure", ignoreCase = true)
+        ) {
             throw IllegalStateException("نتیجه حذف [$clean]: ${res.combined}")
         }
         return "پکیج $clean برای کاربر فعلی غیرفعال/حذف شد ✅"

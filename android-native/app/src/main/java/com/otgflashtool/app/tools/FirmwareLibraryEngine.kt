@@ -334,7 +334,7 @@ object FirmwareLibraryEngine {
                             title = "TWRP Official Recovery ($fname)",
                             category = LibraryArtifactCategory.RECOVERY,
                             fileName = fname,
-                            downloadUrl = if (matchedPath.isNotBlank()) pageUrl else pageUrl,
+                            downloadUrl = pageUrl,
                             sizeBytes = 0L,
                             sha256 = "",
                             sourceLabel = "TWRP Official",
@@ -778,8 +778,12 @@ object FirmwareLibraryEngine {
                 downloadedAtMs = System.currentTimeMillis()
             )
         } catch (e: Exception) {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q && outUri != null) {
-                runCatching { context.contentResolver.delete(outUri!!, null, null) }
+            if (outUri != null) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    runCatching { context.contentResolver.delete(outUri!!, null, null) }
+                } else {
+                    runCatching { outUri?.path?.let { File(it).delete() } }
+                }
             }
             throw e
         } finally {
