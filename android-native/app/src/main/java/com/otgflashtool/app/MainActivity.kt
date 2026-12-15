@@ -896,26 +896,28 @@ class MainActivity : ComponentActivity() {
         }.getOrNull()
     }
 
-    private val drainLogsRunnable = Runnable {
-        logFlushScheduled.set(false)
-        if (isDestroyed) {
-            pendingLogs.clear()
-            return@Runnable
-        }
-        val batch = ArrayList<LogLineItem>()
-        while (true) {
-            val next = pendingLogs.poll() ?: break
-            batch.add(next)
-        }
-        if (batch.isNotEmpty()) {
-            batch.reverse()
-            logs.addAll(0, batch)
-            if (logs.size > 350) {
-                logs.removeRange(350, logs.size)
+    private val drainLogsRunnable: Runnable = object : Runnable {
+        override fun run() {
+            logFlushScheduled.set(false)
+            if (isDestroyed) {
+                pendingLogs.clear()
+                return
             }
-        }
-        if (!pendingLogs.isEmpty() && logFlushScheduled.compareAndSet(false, true)) {
-            mainHandler.postDelayed(this.drainLogsRunnable, 32L)
+            val batch = ArrayList<LogLineItem>()
+            while (true) {
+                val next = pendingLogs.poll() ?: break
+                batch.add(next)
+            }
+            if (batch.isNotEmpty()) {
+                batch.reverse()
+                logs.addAll(0, batch)
+                if (logs.size > 350) {
+                    logs.removeRange(350, logs.size)
+                }
+            }
+            if (!pendingLogs.isEmpty() && logFlushScheduled.compareAndSet(false, true)) {
+                mainHandler.postDelayed(this, 32L)
+            }
         }
     }
 
@@ -3518,7 +3520,7 @@ class MainActivity : ComponentActivity() {
                                 4 to (if (currentLanguage.isRtl) "استخراج OTA و هش" else "Payload & Parsers")
                             ).forEach { (idx, label) ->
                                 SubSectionButton(
-                                    title = label,
+                                    label = label,
                                     selected = flashSubTab == idx,
                                     onClick = { flashSubTab = idx },
                                     modifier = Modifier.width(138.dp)
@@ -4397,7 +4399,7 @@ class MainActivity : ComponentActivity() {
                                 3 to (if (currentLanguage.isRtl) "PeerLink و ترمینال" else "PeerLink & Terminal")
                             ).forEach { (idx, label) ->
                                 SubSectionButton(
-                                    title = label,
+                                    label = label,
                                     selected = adbToolsSubTab == idx,
                                     onClick = { adbToolsSubTab = idx },
                                     modifier = Modifier.width(138.dp)
