@@ -83,7 +83,7 @@ export function AppInstallCard({ compact = false }: AppInstallCardProps) {
               className="min-h-[44px] px-4 py-2 text-xs font-semibold rounded-xl bg-emerald-600 hover:bg-emerald-700 dark:bg-emerald-600 dark:hover:bg-emerald-500 text-white transition-colors flex items-center gap-2 whitespace-nowrap"
             >
               <FolderArchive className="w-4 h-4 shrink-0" />
-              <span>دانلود سورس APK اندروید v4.3.4 (.zip)</span>
+              <span>دانلود سورس APK اندروید v4.3.5 (.zip)</span>
             </button>
 
             <button

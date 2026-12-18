@@ -198,6 +198,8 @@ import com.otgflashtool.app.tools.PeerRemoteRebootTarget
 import com.otgflashtool.app.tools.RawProgramStep
 import com.otgflashtool.app.tools.RepairToolCategory
 import com.otgflashtool.app.tools.RepairToolkitCatalog
+import com.otgflashtool.app.tools.SamsungCscEngine
+import com.otgflashtool.app.tools.SamsungShellCscReport
 import com.otgflashtool.app.tools.StockPackageInspectSummary
 import com.otgflashtool.app.tools.StockRestoreAndPatchEngine
 import com.otgflashtool.app.tools.TerminalEmulatorEngine
@@ -224,6 +226,7 @@ import com.otgflashtool.app.ui.PeerLinkSection
 import com.otgflashtool.app.ui.ProTargetScopeCard
 import com.otgflashtool.app.ui.RecoveryAndRomFinderSection
 import com.otgflashtool.app.ui.RootAndToolkitTab
+import com.otgflashtool.app.ui.SamsungZeroRootCscCard
 import com.otgflashtool.app.ui.ShopDiagnosticsCard
 import com.otgflashtool.app.ui.SplitApkAndDebloaterCard
 import com.otgflashtool.app.ui.StockSlotSummary
@@ -279,7 +282,7 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.3.4"
+private const val APP_VERSION_LABEL = "v4.3.5"
 
 private data class LogLineItem(
     val id: Long,
@@ -329,6 +332,7 @@ class MainActivity : ComponentActivity() {
     private var activeFastboot by mutableStateOf<FastbootProtocol?>(null)
     private var activeAtModem by mutableStateOf<SamsungAtModemProtocol?>(null)
     private var samAtInfo by mutableStateOf<SamsungAtDeviceInfo?>(null)
+    private var shellCscReport by mutableStateOf<SamsungShellCscReport?>(null)
     private var fastbootInfo by mutableStateOf<FastbootDeviceInfo?>(null)
     private var lowLevelProbeResult by mutableStateOf<LowLevelChipsetProbeResult?>(null)
     private var pitEntries by mutableStateOf<List<PitEntry>>(emptyList())
@@ -680,6 +684,14 @@ class MainActivity : ComponentActivity() {
     private fun openExternalUrl(url: String) {
         runCatching {
             startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }
+    }
+
+    private fun openDialerCode(code: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + Uri.encode(code))))
+        }.onFailure { err ->
+            addLog("Dialer launch failed ($code): ${err.message}")
         }
     }
 
@@ -1445,8 +1457,8 @@ class MainActivity : ComponentActivity() {
         }.start()
     }
 
-    private fun connectToDevice(device: UsbDevice) {
-        if (isConnectingUsb && connectingDeviceId == device.deviceId) return
+    private fun connectToDevice(device: UsbDevice, protocolOverride: DetectedProtocol? = null) {
+        if (isConnectingUsb && connectingDeviceId == device.deviceId && protocolOverride == null) return
         if (isBusy && !isConnectingUsb && !operationCancelled && activeBinding != null) return
 
         val epoch = usbConnectEpoch.incrementAndGet()
@@ -1486,7 +1498,7 @@ class MainActivity : ComponentActivity() {
 
                 val mgr = usbManager ?: throw IllegalStateException("Android USB Host service unavailable.")
                 val targetDevice = mgr.deviceList?.values?.firstOrNull { it.deviceId == device.deviceId } ?: device
-                val binding = NativeUsbCore.bindDevice(mgr, targetDevice) { addLog(it) }
+                val binding = NativeUsbCore.bindDevice(mgr, targetDevice, protocolOverride) { addLog(it) }
                 pendingBinding = binding
                 if (usbConnectEpoch.get() != epoch) {
                     binding.close()
@@ -1730,6 +1742,7 @@ class MainActivity : ComponentActivity() {
         var adbPushRemotePath by remember { mutableStateOf("/sdcard/Download/") }
         var pendingApkToZipSource by remember { mutableStateOf<PickedFile?>(null) }
         var samCscInput by remember { mutableStateOf("XSG") }
+        val hostPassiveCscReport = remember { SamsungCscEngine.readHostPassiveSummary() }
         var showSafBrowserDialog by remember { mutableStateOf(false) }
         var safBrowserEntries by remember { mutableStateOf<List<SafTreeFileEntry>>(emptyList()) }
 
@@ -3669,10 +3682,13 @@ class MainActivity : ComponentActivity() {
                             selectedTab = 0
                             flashSubTab = 4
                         }
-                        InAppBridgeAction.OPEN_ADB_FASTBOOT,
-                        InAppBridgeAction.OPEN_SAM_CSC -> {
+                        InAppBridgeAction.OPEN_ADB_FASTBOOT -> {
                             selectedTab = 1
                             adbToolsSubTab = 0
+                        }
+                        InAppBridgeAction.OPEN_SAM_CSC -> {
+                            selectedTab = 0
+                            flashSubTab = 5
                         }
                         InAppBridgeAction.OPEN_OTG_MONITOR -> {
                             selectedTab = 1
@@ -3693,7 +3709,183 @@ class MainActivity : ComponentActivity() {
                     }
                 }
 
-                val flashScrollStates = remember { List(5) { ScrollState(0) } }
+                val onSwitchSamsungToAtModemAction: () -> Unit = switchAt@{
+                    if (isBusy) return@switchAt
+                    val dev = activeBinding?.device ?: return@switchAt
+                    connectToDevice(dev, protocolOverride = DetectedProtocol.SAMSUNG_AT_MODEM)
+                }
+
+                val onReadSamAtInfoAction: () -> Unit = readAt@{
+                    if (isBusy) return@readAt
+                    val modem = activeAtModem ?: return@readAt
+                    isBusy = true
+                    scope.launch {
+                        try {
+                            val info = withContext(Dispatchers.IO) { modem.probeDeviceInfo { addLog(it) } }
+                            samAtInfo = info
+                            isStatusError = false
+                            statusMessage = "Samsung AT — ${info.model.ifBlank { "OK" }} (CSC=${info.cscCode.ifBlank { "?" }})"
+                        } catch (e: Exception) {
+                            addLog("Samsung AT error: ${e.message}")
+                            isStatusError = true
+                            statusMessage = e.message ?: "Samsung AT Error"
+                        } finally {
+                            isBusy = false
+                        }
+                    }
+                }
+
+                val onChangeSamCscAction: (String) -> Unit = { targetCsc ->
+                    if (!isBusy) {
+                        val modem = activeAtModem
+                        if (modem != null) {
+                            isBusy = true
+                            scope.launch {
+                                try {
+                                    val updated = withContext(Dispatchers.IO) { modem.changeCsc(targetCsc) { addLog(it) } }
+                                    val refreshed = withContext(Dispatchers.IO) {
+                                        runCatching { modem.probeDeviceInfo { addLog(it) } }.getOrNull()
+                                    }
+                                    if (refreshed != null) samAtInfo = refreshed
+                                    isStatusError = false
+                                    statusMessage = s.samCscChangedMsg(updated)
+                                } catch (e: Exception) {
+                                    addLog("Samsung CSC error: ${e.message}")
+                                    isStatusError = true
+                                    statusMessage = e.message ?: "Samsung CSC Error"
+                                } finally {
+                                    isBusy = false
+                                }
+                            }
+                        }
+                    }
+                }
+
+                val onRebootSamAtAction: () -> Unit = rebootAt@{
+                    if (isBusy) return@rebootAt
+                    val modem = activeAtModem ?: return@rebootAt
+                    isBusy = true
+                    scope.launch {
+                        try {
+                            withContext(Dispatchers.IO) { modem.rebootDevice { addLog(it) } }
+                            isStatusError = false
+                            statusMessage = s.adbRebootSent("System (AT+CFUN=1,1)")
+                        } catch (e: Exception) {
+                            addLog("Samsung AT reboot error: ${e.message}")
+                            isStatusError = true
+                            statusMessage = e.message ?: "AT Reboot Error"
+                        } finally {
+                            isBusy = false
+                        }
+                    }
+                }
+
+                val onInspectShellCscAction: () -> Unit = inspectCsc@{
+                    if (isBusy) return@inspectCsc
+                    val adb = activeAdb?.takeIf { !adbModeState.equals("sideload", ignoreCase = true) }
+                    val canUseShizuku = shizukuStatusState.isReady
+                    if (adb == null && !canUseShizuku) {
+                        isStatusError = true
+                        statusMessage = if (currentLanguage.isRtl) {
+                            "برای خواندن بدون روت لیست CSC، Shizuku را فعال کنید یا گوشی را با OTG ADB وصل نمایید."
+                        } else {
+                            "Enable Shizuku or connect target device over OTG ADB first."
+                        }
+                        return@inspectCsc
+                    }
+                    isBusy = true
+                    scope.launch {
+                        try {
+                            val report = withContext(Dispatchers.IO) {
+                                if (adb != null) {
+                                    SamsungCscEngine.inspectViaShell(
+                                        sourceLabel = "OTG ADB",
+                                        execShell = { cmd -> adb.shell(cmd, timeoutMs = 15000) },
+                                        onLog = { addLog(it) }
+                                    )
+                                } else {
+                                    SamsungCscEngine.inspectViaShell(
+                                        sourceLabel = "Shizuku (No Root)",
+                                        execShell = { cmd -> ShizukuEngine.execShell(this@MainActivity, cmd, 15L).combined },
+                                        onLog = { addLog(it) }
+                                    )
+                                }
+                            }
+                            shellCscReport = report
+                            isStatusError = false
+                            statusMessage = if (currentLanguage.isRtl) {
+                                "CSC فعلی: ${report.activeCsc.ifBlank { "?" }} (${report.availableFirmwareCscs.size} کد رام شناسایی شد) ✅"
+                            } else {
+                                "Active CSC: ${report.activeCsc.ifBlank { "?" }} (${report.availableFirmwareCscs.size} firmware CSCs found) ✅"
+                            }
+                        } catch (e: Exception) {
+                            addLog("Shell CSC inspect error: ${e.message}")
+                            isStatusError = true
+                            statusMessage = e.message ?: "CSC Inspect Error"
+                        } finally {
+                            isBusy = false
+                        }
+                    }
+                }
+
+                val onLaunchPreconfigAction: () -> Unit = launchPre@{
+                    if (isBusy) return@launchPre
+                    val adb = activeAdb?.takeIf { !adbModeState.equals("sideload", ignoreCase = true) }
+                    val canUseShizuku = shizukuStatusState.isReady
+                    if (adb == null && !canUseShizuku) {
+                        isStatusError = true
+                        statusMessage = if (currentLanguage.isRtl) {
+                            "برای اجرای Preconfig، Shizuku یا OTG ADB لازم است."
+                        } else {
+                            "Shizuku or OTG ADB is required to launch Preconfig."
+                        }
+                        return@launchPre
+                    }
+                    isBusy = true
+                    scope.launch {
+                        try {
+                            val (ok, raw) = withContext(Dispatchers.IO) {
+                                if (adb != null) {
+                                    SamsungCscEngine.launchPreconfigViaShell(
+                                        sourceLabel = "OTG ADB",
+                                        execShell = { cmd -> adb.shell(cmd, timeoutMs = 12000) },
+                                        onLog = { addLog(it) }
+                                    )
+                                } else {
+                                    SamsungCscEngine.launchPreconfigViaShell(
+                                        sourceLabel = "Shizuku (No Root)",
+                                        execShell = { cmd -> ShizukuEngine.execShell(this@MainActivity, cmd, 12L).combined },
+                                        onLog = { addLog(it) }
+                                    )
+                                }
+                            }
+                            isStatusError = !ok
+                            statusMessage = if (ok) {
+                                if (currentLanguage.isRtl) {
+                                    "منوی مخفی تغییر CSC (Preconfig) باز شد ✅"
+                                } else {
+                                    "Samsung Preconfig CSC menu launched ✅"
+                                }
+                            } else {
+                                if (currentLanguage.isRtl) {
+                                    "پکیج Preconfig در این رام محدود یا حذف شده است؛ از مودم AT با کابل OTG یا کد *#272*IMEI# استفاده کنید (${raw.take(80)})."
+                                } else {
+                                    "Preconfig activity is restricted on this firmware; use USB OTG AT Modem or *#272*IMEI#."
+                                }
+                            }
+                        } catch (e: Exception) {
+                            addLog("Preconfig launch error: ${e.message}")
+                            isStatusError = true
+                            statusMessage = e.message ?: "Preconfig Error"
+                        } finally {
+                            isBusy = false
+                        }
+                    }
+                }
+
+                val canSwitchSamsungToAtModemState = activeAtModem == null && activeBinding?.device?.vendorId == 0x04E8
+
+                val flashScrollStates = remember { List(6) { ScrollState(0) } }
                 val adbScrollStates = remember { List(4) { ScrollState(0) } }
 
                 KeepAliveTabHost(
@@ -3707,7 +3899,7 @@ class MainActivity : ComponentActivity() {
                     0 -> Column(
                         modifier = Modifier
                             .fillMaxSize()
-                            .verticalScroll(flashScrollStates[flashSubTab.coerceIn(0, 4)]),
+                            .verticalScroll(flashScrollStates[flashSubTab.coerceIn(0, 5)]),
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
                         UsbConnectionCard(
@@ -3723,6 +3915,7 @@ class MainActivity : ComponentActivity() {
                         ) {
                             listOf(
                                 0 to (if (currentLanguage.isRtl) "سامسونگ (5 فایل)" else "Samsung (5-File)"),
+                                5 to (if (currentLanguage.isRtl) "تغییر CSC (بدون روت)" else "Change CSC (No Root)"),
                                 1 to (if (currentLanguage.isRtl) "سایر برندها و هواوی" else "Multi-Brand & Huawei"),
                                 2 to (if (currentLanguage.isRtl) "آنبریک EDL / MTK" else "EDL / MTK Unbrick"),
                                 3 to (if (currentLanguage.isRtl) "کتابخانه رام و ریکاوری" else "ROM & Recovery Lib"),
@@ -3732,14 +3925,14 @@ class MainActivity : ComponentActivity() {
                                     label = label,
                                     selected = flashSubTab == idx,
                                     onClick = { flashSubTab = idx },
-                                    modifier = Modifier.width(138.dp)
+                                    modifier = Modifier.width(142.dp)
                                 )
                             }
                         }
 
                         KeepAliveInlineSwitch(
-                            selectedKey = flashSubTab.coerceIn(0, 4),
-                            keys = listOf(0, 1, 2, 3, 4),
+                            selectedKey = flashSubTab.coerceIn(0, 5),
+                            keys = listOf(0, 1, 2, 3, 4, 5),
                             modifier = Modifier.fillMaxWidth()
                         ) { fSubKey ->
                             when (fSubKey) {
@@ -4510,7 +4703,7 @@ class MainActivity : ComponentActivity() {
                                 )
                             }
 
-                            else -> {
+                            4 -> {
                                 PayloadDumperCard(
                                     isFa = currentLanguage.isRtl,
                                     isBusy = isBusy,
@@ -4578,6 +4771,30 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     formatBytes = ::formatBytes
+                                )
+                            }
+
+                            else -> {
+                                SamsungZeroRootCscCard(
+                                    s = s,
+                                    isFa = currentLanguage.isRtl,
+                                    isBusy = isBusy,
+                                    samAtReady = activeAtModem != null && !isBusy,
+                                    canSwitchSamsungToAtModem = canSwitchSamsungToAtModemState,
+                                    samAtInfo = samAtInfo,
+                                    samCscCode = samCscInput,
+                                    onSamCscCodeChange = { samCscInput = it.uppercase().take(3) },
+                                    onSwitchToSamsungAtModem = onSwitchSamsungToAtModemAction,
+                                    onReadSamAtInfo = onReadSamAtInfoAction,
+                                    onChangeSamCsc = onChangeSamCscAction,
+                                    onRebootSamAt = onRebootSamAtAction,
+                                    hostPassiveReport = hostPassiveCscReport,
+                                    shellCscReport = shellCscReport,
+                                    shizukuReady = shizukuStatusState.isReady,
+                                    adbOtgReady = activeAdb != null && !adbModeState.equals("sideload", ignoreCase = true),
+                                    onInspectShellCsc = onInspectShellCscAction,
+                                    onLaunchPreconfig = onLaunchPreconfigAction,
+                                    onOpenDialerCode = { code -> openDialerCode(code) }
                                 )
                             }
                             }
@@ -5207,65 +5424,17 @@ class MainActivity : ComponentActivity() {
                         samCscCode = samCscInput,
                         onSamCscCodeChange = { samCscInput = it.uppercase().take(3) },
                         samAtInfo = samAtInfo,
-                        onReadSamAtInfo = {
-                            if (isBusy) return@AdbFastbootTab
-                            val modem = activeAtModem ?: return@AdbFastbootTab
-                            isBusy = true
-                            scope.launch {
-                                try {
-                                    val info = withContext(Dispatchers.IO) { modem.probeDeviceInfo { addLog(it) } }
-                                    samAtInfo = info
-                                    isStatusError = false
-                                    statusMessage = "Samsung AT — ${info.model.ifBlank { "OK" }} (CSC=${info.cscCode.ifBlank { "?" }})"
-                                } catch (e: Exception) {
-                                    addLog("Samsung AT error: ${e.message}")
-                                    isStatusError = true
-                                    statusMessage = e.message ?: "Samsung AT Error"
-                                } finally {
-                                    isBusy = false
-                                }
-                            }
-                        },
-                        onChangeSamCsc = { targetCsc ->
-                            if (isBusy) return@AdbFastbootTab
-                            val modem = activeAtModem ?: return@AdbFastbootTab
-                            isBusy = true
-                            scope.launch {
-                                try {
-                                    val updated = withContext(Dispatchers.IO) { modem.changeCsc(targetCsc) { addLog(it) } }
-                                    val refreshed = withContext(Dispatchers.IO) {
-                                        runCatching { modem.probeDeviceInfo { addLog(it) } }.getOrNull()
-                                    }
-                                    if (refreshed != null) samAtInfo = refreshed
-                                    isStatusError = false
-                                    statusMessage = s.samCscChangedMsg(updated)
-                                } catch (e: Exception) {
-                                    addLog("Samsung CSC error: ${e.message}")
-                                    isStatusError = true
-                                    statusMessage = e.message ?: "Samsung CSC Error"
-                                } finally {
-                                    isBusy = false
-                                }
-                            }
-                        },
-                        onRebootSamAt = {
-                            if (isBusy) return@AdbFastbootTab
-                            val modem = activeAtModem ?: return@AdbFastbootTab
-                            isBusy = true
-                            scope.launch {
-                                try {
-                                    withContext(Dispatchers.IO) { modem.rebootDevice { addLog(it) } }
-                                    isStatusError = false
-                                    statusMessage = s.adbRebootSent("System (AT+CFUN=1,1)")
-                                } catch (e: Exception) {
-                                    addLog("Samsung AT reboot error: ${e.message}")
-                                    isStatusError = true
-                                    statusMessage = e.message ?: "AT Reboot Error"
-                                } finally {
-                                    isBusy = false
-                                }
-                            }
-                        },
+                        canSwitchSamsungToAtModem = canSwitchSamsungToAtModemState,
+                        onSwitchToSamsungAtModem = onSwitchSamsungToAtModemAction,
+                        onReadSamAtInfo = onReadSamAtInfoAction,
+                        onChangeSamCsc = onChangeSamCscAction,
+                        onRebootSamAt = onRebootSamAtAction,
+                        hostPassiveCscReport = hostPassiveCscReport,
+                        shellCscReport = shellCscReport,
+                        shizukuReady = shizukuStatusState.isReady,
+                        onInspectShellCsc = onInspectShellCscAction,
+                        onLaunchPreconfig = onLaunchPreconfigAction,
+                        onOpenDialerCode = { code -> openDialerCode(code) },
                         sideloadZipFile = sideloadZipFile,
                         onSyncRecoveryZipToSideload = { synced ->
                             sideloadZipFile = synced
@@ -8655,9 +8824,17 @@ class MainActivity : ComponentActivity() {
         samCscCode: String,
         onSamCscCodeChange: (String) -> Unit,
         samAtInfo: SamsungAtDeviceInfo?,
+        canSwitchSamsungToAtModem: Boolean,
+        onSwitchToSamsungAtModem: () -> Unit,
         onReadSamAtInfo: () -> Unit,
         onChangeSamCsc: (String) -> Unit,
         onRebootSamAt: () -> Unit,
+        hostPassiveCscReport: SamsungShellCscReport,
+        shellCscReport: SamsungShellCscReport?,
+        shizukuReady: Boolean,
+        onInspectShellCsc: () -> Unit,
+        onLaunchPreconfig: () -> Unit,
+        onOpenDialerCode: (String) -> Unit,
         sideloadZipFile: PickedFile?,
         onSyncRecoveryZipToSideload: (PickedFile) -> Unit,
         onDownloadMagisk: () -> Unit,
@@ -9776,135 +9953,28 @@ class MainActivity : ComponentActivity() {
                 }
             }
 
-            // Samsung OTG AT Modem & CSC Changer Card (no root / no PC)
-            Card(
-                colors = CardDefaults.cardColors(containerColor = Color(0xFF111827)),
-                shape = RoundedCornerShape(16.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .border(1.dp, Color(0xFF06B6D4).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-            ) {
-                var pendingSamCscConfirm by remember { mutableStateOf(false) }
-
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(10.dp)
-                ) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Icon(
-                            Icons.Default.Language,
-                            contentDescription = null,
-                            tint = Color(0xFF22D3EE),
-                            modifier = Modifier.size(19.dp)
-                        )
-                        Text(
-                            text = s.samCscCardTitle,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 14.sp,
-                            color = Color.White
-                        )
-                    }
-
-                    Text(
-                        text = s.samCscCardDesc,
-                        fontSize = 11.sp,
-                        color = Color(0xFF94A3B8),
-                        lineHeight = 17.sp
-                    )
-
-                    if (samAtInfo != null) {
-                        Box(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .background(Color(0xFF082F49).copy(alpha = 0.55f), RoundedCornerShape(10.dp))
-                                .padding(horizontal = 10.dp, vertical = 8.dp)
-                        ) {
-                            val infoText = buildList {
-                                if (samAtInfo.model.isNotBlank()) add("Model: ${samAtInfo.model}")
-                                if (samAtInfo.cscCode.isNotBlank()) add("CSC: ${samAtInfo.cscCode}")
-                                if (samAtInfo.pdaVersion.isNotBlank()) add("FW: ${samAtInfo.pdaVersion}")
-                            }.joinToString(" · ").ifBlank { samAtInfo.rawLines.take(2).joinToString(" | ") }
-                            Text(
-                                text = infoText.ifBlank { "Samsung AT Modem Ready" },
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                color = Color(0xFF67E8F9)
-                            )
-                        }
-                    }
-
-                    OutlinedTextField(
-                        value = samCscCode,
-                        onValueChange = onSamCscCodeChange,
-                        label = { Text(s.samCscCodeLabel, fontSize = 11.sp, maxLines = 1) },
-                        textStyle = TextStyle(textDirection = TextDirection.Ltr),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        OutlinedButton(
-                            onClick = onReadSamAtInfo,
-                            enabled = samAtReady,
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(s.samCscReadInfoBtn, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Button(
-                            onClick = { pendingSamCscConfirm = true },
-                            enabled = samAtReady && samCscCode.trim().length == 3,
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2)),
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 8.dp),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(s.samCscChangeBtn, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                    }
-
-                    OutlinedButton(
-                        onClick = onRebootSamAt,
-                        enabled = samAtReady,
-                        modifier = Modifier.fillMaxWidth()
-                    ) {
-                        Text(s.samCscRebootBtn, fontSize = 11.sp)
-                    }
-
-                    if (pendingSamCscConfirm) {
-                        val cscClean = samCscCode.trim().uppercase()
-                        AlertDialog(
-                            onDismissRequest = { pendingSamCscConfirm = false },
-                            containerColor = Color(0xFF111827),
-                            titleContentColor = Color.White,
-                            textContentColor = Color(0xFFCBD5E1),
-                            title = { Text(s.samCscConfirmTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
-                            text = { Text(s.samCscConfirmBody(cscClean), fontSize = 12.sp, lineHeight = 19.sp) },
-                            confirmButton = {
-                                Button(
-                                    onClick = {
-                                        pendingSamCscConfirm = false
-                                        onChangeSamCsc(cscClean)
-                                    },
-                                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0891B2))
-                                ) {
-                                    Text(s.fastbootOemConfirmBtn)
-                                }
-                            },
-                            dismissButton = {
-                                OutlinedButton(onClick = { pendingSamCscConfirm = false }) {
-                                    Text(s.closeBtn)
-                                }
-                            }
-                        )
-                    }
-                }
-            }
+            // Samsung Zero-Root CSC Changer Card (OTG AT Modem + Multi-CSC Presets + Shizuku/ADB Preconfig)
+            SamsungZeroRootCscCard(
+                s = s,
+                isFa = currentLanguage.isRtl,
+                isBusy = isBusy,
+                samAtReady = samAtReady,
+                canSwitchSamsungToAtModem = canSwitchSamsungToAtModem,
+                samAtInfo = samAtInfo,
+                samCscCode = samCscCode,
+                onSamCscCodeChange = onSamCscCodeChange,
+                onSwitchToSamsungAtModem = onSwitchToSamsungAtModem,
+                onReadSamAtInfo = onReadSamAtInfo,
+                onChangeSamCsc = onChangeSamCsc,
+                onRebootSamAt = onRebootSamAt,
+                hostPassiveReport = hostPassiveCscReport,
+                shellCscReport = shellCscReport,
+                shizukuReady = shizukuReady,
+                adbOtgReady = adbReady && !isSideloadMode,
+                onInspectShellCsc = onInspectShellCsc,
+                onLaunchPreconfig = onLaunchPreconfig,
+                onOpenDialerCode = onOpenDialerCode
+            )
 
             // Magisk Root Toolkit & ADB Sideload Card
             Card(

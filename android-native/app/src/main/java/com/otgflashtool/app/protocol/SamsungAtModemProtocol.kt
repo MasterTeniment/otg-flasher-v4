@@ -9,6 +9,9 @@ data class SamsungAtDeviceInfo(
     val pdaVersion: String = "",
     val cscCode: String = "",
     val currentPreconfg: String = "",
+    val carrierGroup: String = "",
+    val serialNumber: String = "",
+    val supportedCscs: List<String> = emptyList(),
     val rawDevConInfo: String = "",
     val rawLines: List<String> = emptyList()
 )
@@ -98,14 +101,12 @@ class SamsungAtModemProtocol(private val binding: UsbBinding) {
             }
         }
 
-        val lines = sb.toString()
+        return sb.toString()
             .replace("\r\n", "\n")
             .replace('\r', '\n')
             .split('\n')
             .map { it.trim() }
             .filter { it.isNotBlank() && !it.equals(cleanCmd, ignoreCase = true) }
-
-        return lines
     }
 
     fun probeDeviceInfo(onLog: (String) -> Unit): SamsungAtDeviceInfo {
@@ -113,7 +114,7 @@ class SamsungAtModemProtocol(private val binding: UsbBinding) {
         val atLines = sendAtCommand("AT", timeoutMs = 1500, onLog = onLog)
         if (atLines.none { it.equals("OK", ignoreCase = true) } && atLines.isEmpty()) {
             throw IllegalStateException(
-                "مودم AT سامسونگ پاسخ نداد. اگر USB Debugging خاموش است، مطمئن شوید صفحه گوشی مقصد باز (Unlocked) است و حالت USB روی MTP+ADB/Modem قرار دارد."
+                "مودم AT سامسونگ پاسخ نداد. اگر USB Debugging خاموش است، مطمئن شوید صفحه گوشی مقصد باز است یا کد *#0*# را در شماره‌گیر بزنید."
             )
         }
 
@@ -125,29 +126,41 @@ class SamsungAtModemProtocol(private val binding: UsbBinding) {
         val preLines = runCatching { sendAtCommand("AT+PRECONFG=1,0", timeoutMs = 2500) }.getOrDefault(emptyList())
         preLines.forEach { onLog("AT < $it") }
 
+        // Optional Multi-CSC supported list query on supported Samsung modems
+        onLog("AT > AT+PRECONFG=1,1")
+        val listLines = runCatching { sendAtCommand("AT+PRECONFG=1,1", timeoutMs = 2200) }.getOrDefault(emptyList())
+        listLines.forEach { if (!it.equals("ERROR", ignoreCase = true)) onLog("AT < $it") }
+
         val joinedDev = devLines.joinToString("\n")
         val model = extractParenField(joinedDev, "MN")
         val ver = extractParenField(joinedDev, "VER")
         val devCsc = extractParenField(joinedDev, "CSC")
+        val sn = extractParenField(joinedDev, "SN")
+        val prd = extractParenField(joinedDev, "PRD")
         val preCsc = extractPreconfgCsc(preLines)
+        val supported = extractSupportedCscs(listLines, preCsc.ifBlank { devCsc })
+        val carrierGroup = inferCarrierGroup(ver, prd)
 
         return SamsungAtDeviceInfo(
             model = model,
             pdaVersion = ver,
             cscCode = preCsc.ifBlank { devCsc },
             currentPreconfg = preCsc,
+            carrierGroup = carrierGroup,
+            serialNumber = sn,
+            supportedCscs = supported,
             rawDevConInfo = joinedDev,
-            rawLines = (devLines + preLines).distinct()
+            rawLines = (devLines + preLines + listLines).distinct()
         )
     }
 
     fun changeCsc(targetCscRaw: String, onLog: (String) -> Unit): String {
         val csc = targetCscRaw.trim().uppercase()
         if (!Regex("^[A-Z0-9]{3}$").matches(csc)) {
-            throw IllegalArgumentException("کد CSC باید دقیقاً ۳ حرف یا عدد انگلیسی باشد (مثلاً KSA, XSG, THR, EUR).")
+            throw IllegalArgumentException("کد CSC باید دقیقاً ۳ حرف یا عدد انگلیسی باشد (مثلاً KSA, XSG, THR, EGY).")
         }
 
-        onLog("شروع تغییر CSC سامسونگ از طریق USB OTG AT Modem به «$csc»...")
+        onLog("شروع تغییر CSC بدون روت از طریق Samsung USB AT Modem به «$csc»...")
         val atResp = sendAtCommand("AT", timeoutMs = 1500, onLog = onLog)
         if (atResp.isEmpty()) {
             throw IllegalStateException("پاسخی از پورت مودم AT دریافت نشد.")
@@ -157,16 +170,28 @@ class SamsungAtModemProtocol(private val binding: UsbBinding) {
         val before = sendAtCommand("AT+PRECONFG=1,0", timeoutMs = 2500)
         before.forEach { onLog("AT < $it") }
 
+        // Unlock sequence used on Samsung Factory / AT modem mode (*#0*# or CDC-ACM)
+        onLog("AT > AT+KSTRINGB=0,3")
+        val kstr = runCatching { sendAtCommand("AT+KSTRINGB=0,3", timeoutMs = 2000) }.getOrDefault(emptyList())
+        kstr.forEach { onLog("AT < $it") }
+
         onLog("AT > AT+SWATD=0")
         val swatd = runCatching { sendAtCommand("AT+SWATD=0", timeoutMs = 2000) }.getOrDefault(emptyList())
         swatd.forEach { onLog("AT < $it") }
 
         onLog("AT > AT+PRECONFG=2,$csc")
-        val writeResp = sendAtCommand("AT+PRECONFG=2,$csc", timeoutMs = 4000)
+        val writeResp = sendAtCommand("AT+PRECONFG=2,$csc", timeoutMs = 4500)
         writeResp.forEach { onLog("AT < $it") }
-        if (writeResp.any { it.contains("ERROR", ignoreCase = true) || it.contains("FAIL", ignoreCase = true) }) {
+        if (writeResp.isEmpty() ||
+            writeResp.any {
+                it.contains("ERROR", ignoreCase = true) ||
+                    it.contains("FAIL", ignoreCase = true) ||
+                    it.contains("NOT SUPPORT", ignoreCase = true)
+            }
+        ) {
+            val rawReason = writeResp.joinToString(" / ").ifBlank { "No reply" }
             throw IllegalStateException(
-                "مودم دستگاه دستور تغییر CSC به $csc را رد کرد (${writeResp.joinToString(" / ")}). توجه: CSC مقصد باید در رام Multi-CSC فعلی (مثل OJM / OXM) موجود باشد."
+                "مودم تغییر CSC به $csc را نپذیرفت ($rawReason). نکته: ۱) کد $csc باید داخل رام Multi-CSC فعلی گوشی (مثل OJM/OXM/OLM) موجود باشد. ۲) در اندروید ۱۳ تا ۱۵ جدیدتر با پچ امنیتی بالا، ممکن است باز کردن منوی *#0*# روی گوشی مقصد لازم باشد یا فریمور فرمان AT+PRECONFG=2 را مسدود کرده باشد."
             )
         }
 
@@ -174,7 +199,7 @@ class SamsungAtModemProtocol(private val binding: UsbBinding) {
         val verify = runCatching { sendAtCommand("AT+PRECONFG=1,0", timeoutMs = 2500) }.getOrDefault(emptyList())
         verify.forEach { onLog("AT < $it") }
         val verifiedCsc = extractPreconfgCsc(verify).ifBlank { csc }
-        onLog("نتیجه بررسی CSC فعال پس از تغییر: $verifiedCsc")
+        onLog("نتیجه بررسی CSC فعال پس از تغییر: $verifiedCsc ✅")
         return verifiedCsc
     }
 
@@ -197,5 +222,28 @@ class SamsungAtModemProtocol(private val binding: UsbBinding) {
             if (m != null) return m.groupValues[1].uppercase()
         }
         return ""
+    }
+
+    private fun extractSupportedCscs(lines: List<String>, activeCsc: String): List<String> {
+        val tokens = linkedSetOf<String>()
+        for (line in lines) {
+            if (!line.contains("PRECONFG", ignoreCase = true) && line.equals("ERROR", ignoreCase = true)) continue
+            if (line.equals("OK", ignoreCase = true) || line.equals("ERROR", ignoreCase = true)) continue
+            Regex("""\b([A-Z]{3})\b""").findAll(line.uppercase()).forEach { match ->
+                val code = match.groupValues[1]
+                if (code != "CSC" && code != "ERR" && code != "CMD") {
+                    tokens.add(code)
+                }
+            }
+        }
+        if (activeCsc.length == 3) tokens.remove(activeCsc.uppercase())
+        return tokens.toList().sorted()
+    }
+
+    private fun inferCarrierGroup(ver: String, prd: String): String {
+        val combined = "$ver $prd".uppercase()
+        return listOf("OJM", "OXM", "OLM", "OWO", "OYN", "OKR", "ODM", "OJV").firstOrNull {
+            combined.contains(it)
+        } ?: ""
     }
 }

@@ -450,9 +450,10 @@ object NativeUsbCore {
     fun bindDevice(
         usbManager: UsbManager,
         device: UsbDevice,
+        protocolOverride: DetectedProtocol? = null,
         onLog: (String) -> Unit
     ): UsbBinding {
-        var finalProtocol = detectProtocol(device)
+        var finalProtocol = protocolOverride ?: detectProtocol(device)
         var finalProfile = UsbDriverRegistry.identify(device, finalProtocol)
         onLog("تشخیص خودکار هسته USB: $finalProtocol [${finalProfile.driverLabel}] — ${describeDevice(device)} (Interfaces=${device.interfaceCount})")
 
