@@ -52,7 +52,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.otgflashtool.app.i18n.AppStrings
+import com.otgflashtool.app.i18n.UiStrings
 import com.otgflashtool.app.protocol.SamsungAtDeviceInfo
 import com.otgflashtool.app.tools.SamsungCscEngine
 import com.otgflashtool.app.tools.SamsungShellCscReport
@@ -60,7 +60,7 @@ import com.otgflashtool.app.tools.SamsungShellCscReport
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SamsungZeroRootCscCard(
-    s: AppStrings,
+    s: UiStrings,
     isFa: Boolean,
     isBusy: Boolean,
     samAtReady: Boolean,
