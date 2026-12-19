@@ -20,10 +20,51 @@ data class FastbootDeviceInfo(
     val isUserspace: String = "",
     val unlocked: String = "",
     val maxDownloadSize: String = "",
-    val bootloaderVersion: String = ""
-)
+    val bootloaderVersion: String = "",
+    val kernel: String = "",
+    val secure: String = "",
+    val version: String = "",
+    val preloaderVersion: String = "",
+    val basebandVersion: String = "",
+    val hwRevision: String = "",
+    val serialNo: String = ""
+) {
+    val isLegacyMediaTekLk: Boolean
+        get() = kernel.equals("lk", ignoreCase = true) ||
+            preloaderVersion.isNotBlank() ||
+            version.startsWith("0.")
+
+    fun toSpecLines(): List<String> = buildList {
+        val idParts = listOfNotNull(
+            product.takeIf { it.isNotBlank() }?.let { "product=$it" },
+            hwRevision.takeIf { it.isNotBlank() }?.let { "hw=$it" },
+            serialNo.takeIf { it.isNotBlank() }?.let { "serial=$it" }
+        )
+        if (idParts.isNotEmpty()) add("Target Fastboot: ${idParts.joinToString(" · ")}")
+        val blParts = listOfNotNull(
+            kernel.takeIf { it.isNotBlank() }?.let { "kernel=$it" },
+            version.takeIf { it.isNotBlank() }?.let { "fb-ver=$it" },
+            preloaderVersion.takeIf { it.isNotBlank() }?.let { "preloader=$it" },
+            bootloaderVersion.takeIf { it.isNotBlank() }?.let { "bl=$it" },
+            basebandVersion.takeIf { it.isNotBlank() }?.let { "baseband=$it" }
+        )
+        if (blParts.isNotEmpty()) add("Target Bootloader: ${blParts.joinToString(" · ")}")
+        val stateParts = listOfNotNull(
+            "unlocked=${unlocked.ifBlank { "?" }}",
+            secure.takeIf { it.isNotBlank() }?.let { "secure=$it" },
+            "slot=${currentSlot.ifBlank { "none" }}",
+            "fastbootd=${isUserspace.ifBlank { "no" }}",
+            maxDownloadSize.takeIf { it.isNotBlank() }?.let { "max-dl=$it" }
+        )
+        add("Target Lock/Slot: ${stateParts.joinToString(" · ")}")
+    }
+}
 
 class FastbootProtocol(private val binding: UsbBinding) {
+
+    @Volatile
+    var lastInfo: FastbootDeviceInfo? = null
+        private set
 
     companion object {
         private val PROTECTED_PARTITIONS = setOf(
@@ -100,38 +141,189 @@ class FastbootProtocol(private val binding: UsbBinding) {
         }
     }
 
+    private fun isUnknownCommand(result: FastbootResult): Boolean {
+        val m = result.message.lowercase(Locale.US)
+        return result.status == "FAIL" && (
+            m.contains("unknown") ||
+                m.contains("not support") ||
+                m.contains("unrecognized") ||
+                m.contains("not implemented") ||
+                m.contains("invalid command")
+            )
+    }
+
+    /**
+     * Executes Fastboot bootloader unlock/lock/status commands with smart fallback
+     * for legacy MediaTek LK (kernel=lk, version=0.5) and older Android bootloaders
+     * that do not support `fastboot flashing *` commands.
+     */
+    fun smartExecuteBootloaderCommand(
+        command: String,
+        timeoutMs: Int = 25000,
+        onLog: (String) -> Unit
+    ): FastbootResult {
+        val clean = command.trim()
+        val lower = clean.lowercase(Locale.US)
+        val isLegacyLk = lastInfo?.isLegacyMediaTekLk == true
+
+        fun trySend(cmd: String, tMs: Int = timeoutMs): FastbootResult? {
+            onLog("fastboot > $cmd")
+            return runCatching { sendCommand(cmd, timeoutMs = tMs) }
+                .onSuccess { res ->
+                    res.infoLines.forEach { onLog("INFO: $it") }
+                    onLog("${res.status}: ${res.message}")
+                }
+                .onFailure { err ->
+                    onLog("Fastboot ($cmd) no reply: ${err.message}")
+                }
+                .getOrNull()
+        }
+
+        if (lower == "flashing unlock" || lower == "oem unlock") {
+            val candidates = if (lower == "oem unlock") {
+                listOf("oem unlock", "oem unlock-go", "flashing unlock")
+            } else if (isLegacyLk) {
+                onLog("تشخیص بوت‌لودر قدیمی / MediaTek LK (kernel=${lastInfo?.kernel}, ver=${lastInfo?.version}) — اولویت با دستور oem unlock.")
+                listOf("oem unlock", "oem unlock-go", "flashing unlock")
+            } else {
+                listOf("flashing unlock", "oem unlock", "oem unlock-go")
+            }
+
+            var lastRes: FastbootResult? = null
+            for (idx in candidates.indices) {
+                val cand = candidates[idx]
+                val res = trySend(cand, timeoutMs) ?: continue
+                lastRes = res
+                if (res.status == "OKAY") {
+                    return res
+                }
+                if (!isUnknownCommand(res)) {
+                    // Bootloader recognized the command but rejected it (e.g. OEM unlocking disabled or user cancelled)
+                    return res
+                }
+                if (idx < candidates.lastIndex) {
+                    onLog("بوت‌لودر دستور «$cand» را پشتیبانی نکرد؛ تلاش خودکار با «${candidates[idx + 1]}»...")
+                }
+            }
+            return lastRes ?: FastbootResult(
+                status = "FAIL",
+                message = "بوت‌لودر هیچ‌کدام از دستورات آنلاک (flashing unlock / oem unlock / oem unlock-go) را نپذیرفت. در دستگاه‌های مدیاتک قدیمی ممکن است نیاز به کلید OEM Unlocking در Developer options یا روش BROM/SLA باشد.",
+                infoLines = emptyList()
+            )
+        }
+
+        if (lower == "flashing lock" || lower == "oem lock") {
+            val candidates = if (lower == "oem lock" || isLegacyLk) {
+                listOf("oem lock", "flashing lock")
+            } else {
+                listOf("flashing lock", "oem lock")
+            }
+            var lastRes: FastbootResult? = null
+            for (idx in candidates.indices) {
+                val cand = candidates[idx]
+                val res = trySend(cand, timeoutMs) ?: continue
+                lastRes = res
+                if (res.status == "OKAY" || !isUnknownCommand(res)) return res
+                if (idx < candidates.lastIndex) {
+                    onLog("بوت‌لودر دستور «$cand» را پشتیبانی نکرد؛ تلاش خودکار با «${candidates[idx + 1]}»...")
+                }
+            }
+            return lastRes ?: FastbootResult("FAIL", "قفل مجدد بوت‌لودر توسط دستگاه پشتیبانی نشد.", emptyList())
+        }
+
+        if (lower == "flashing get_unlock_ability") {
+            val primary = if (!isLegacyLk) trySend("flashing get_unlock_ability", 8000) else null
+            if (primary != null && primary.status == "OKAY") {
+                return primary
+            }
+            if (isLegacyLk) {
+                onLog("تشخیص بوت‌لودر قدیمی / MediaTek LK — بررسی وضعیت قفل با getvar:unlocked و getvar:secure و oem lks...")
+            } else {
+                onLog("دستور flashing get_unlock_ability پاسخ نداد/پشتیبانی نشد — بررسی وضعیت قفل با getvar:unlocked و oem device-info...")
+            }
+            val summary = mutableListOf<String>()
+            val unlocked = runCatching { sendCommand("getvar:unlocked", 4000) }.getOrNull()
+            if (unlocked != null && unlocked.status == "OKAY" && unlocked.message.isNotBlank()) {
+                summary.add("unlocked=${unlocked.message.trim()}")
+            }
+            val secure = runCatching { sendCommand("getvar:secure", 4000) }.getOrNull()
+            if (secure != null && secure.status == "OKAY" && secure.message.isNotBlank()) {
+                summary.add("secure=${secure.message.trim()}")
+            }
+            val lks = runCatching { sendCommand("oem lks", 4000) }.getOrNull()
+            if (lks != null && lks.status == "OKAY") {
+                val lksText = (lks.infoLines + listOf(lks.message)).filter { it.isNotBlank() }.joinToString(" ")
+                if (lksText.isNotBlank()) summary.add("lks=$lksText")
+            }
+            if (summary.isNotEmpty()) {
+                val msg = summary.joinToString(" · ")
+                onLog("وضعیت قفل (Fallback): $msg")
+                return FastbootResult("OKAY", msg, summary)
+            }
+            val devInfo = trySend("oem device-info", 5000)
+            if (devInfo != null && devInfo.status == "OKAY") return devInfo
+            return primary ?: devInfo ?: FastbootResult("FAIL", "خواندن وضعیت قفل بوت‌لودر توسط دستگاه پشتیبانی نشد.", emptyList())
+        }
+
+        onLog("fastboot > $clean")
+        val r = sendCommand(clean, timeoutMs = timeoutMs)
+        r.infoLines.forEach { onLog("INFO: $it") }
+        onLog("${r.status}: ${r.message}")
+        return r
+    }
+
     fun inspectVariables(onLog: (String) -> Unit): FastbootDeviceInfo {
-        fun getVar(name: String): String {
+        fun getVar(name: String, tMs: Int = 2500): String {
             return runCatching {
-                val res = sendCommand("getvar:$name", timeoutMs = 4000)
+                val res = sendCommand("getvar:$name", timeoutMs = tMs)
                 if (res.status == "OKAY") res.message.trim() else ""
             }.getOrDefault("")
         }
 
-        val product = getVar("product")
+        val product = getVar("product", 3500)
         val slot = getVar("current-slot")
         val userspace = getVar("is-userspace")
-        val unlocked = getVar("unlocked")
+        val unlocked = getVar("unlocked", 3000)
         val maxDl = getVar("max-download-size")
         val blVer = getVar("version-bootloader")
+        val kernel = getVar("kernel")
+        val secure = getVar("secure")
+        val version = getVar("version")
+        val preloaderVer = getVar("version-preloader")
+        val baseband = getVar("version-baseband")
+        val hwRev = getVar("hw-revision")
+        val serial = getVar("serialno")
 
-        onLog(
-            "Fastboot Vars: product=${product.ifBlank { "?" }} · slot=${slot.ifBlank { "none" }} · fastbootd=${userspace.ifBlank { "no" }} · unlocked=${unlocked.ifBlank { "?" }} · max-dl=${maxDl.ifBlank { "?" }}"
-        )
-        return FastbootDeviceInfo(
+        val info = FastbootDeviceInfo(
             product = product,
             currentSlot = slot,
             isUserspace = userspace,
             unlocked = unlocked,
             maxDownloadSize = maxDl,
-            bootloaderVersion = blVer
+            bootloaderVersion = blVer,
+            kernel = kernel,
+            secure = secure,
+            version = version,
+            preloaderVersion = preloaderVer,
+            basebandVersion = baseband,
+            hwRevision = hwRev,
+            serialNo = serial
         )
+        lastInfo = info
+
+        onLog(
+            "Fastboot Vars: product=${product.ifBlank { "?" }} · slot=${slot.ifBlank { "none" }} · " +
+                "fastbootd=${userspace.ifBlank { "no" }} · unlocked=${unlocked.ifBlank { "?" }} · " +
+                "kernel=${kernel.ifBlank { "?" }} · max-dl=${maxDl.ifBlank { "?" }}"
+        )
+        return info
     }
 
     fun readAllVariables(onLog: (String) -> Unit): List<Pair<String, String>> {
         onLog("fastboot > getvar:all")
         val res = runCatching { sendCommand("getvar:all", timeoutMs = 10000) }.getOrNull()
         val parsed = mutableListOf<Pair<String, String>>()
+        val seen = mutableSetOf<String>()
         if (res != null && res.infoLines.isNotEmpty()) {
             res.infoLines.forEach { raw ->
                 val line = raw.trim()
@@ -139,9 +331,12 @@ class FastbootProtocol(private val binding: UsbBinding) {
                 if (idx > 0) {
                     val k = line.substring(0, idx).trim()
                     val v = line.substring(idx + 1).trim()
-                    parsed.add(k to v)
-                    onLog("  $k = $v")
-                } else if (line.isNotBlank()) {
+                    val dedupKey = "$k=$v"
+                    if (seen.add(dedupKey)) {
+                        parsed.add(k to v)
+                        onLog("  $k = $v")
+                    }
+                } else if (line.isNotBlank() && seen.add(line)) {
                     parsed.add("info" to line)
                     onLog("  $line")
                 }
@@ -149,7 +344,8 @@ class FastbootProtocol(private val binding: UsbBinding) {
         }
         if (parsed.isEmpty()) {
             val fallbackKeys = listOf(
-                "product", "variant", "serialno", "version-bootloader", "version-baseband",
+                "product", "variant", "serialno", "kernel", "version", "version-preloader",
+                "version-bootloader", "version-baseband",
                 "current-slot", "slot-count", "is-userspace", "unlocked", "secure",
                 "hw-revision", "max-download-size", "battery-soc-ok", "battery-voltage"
             )

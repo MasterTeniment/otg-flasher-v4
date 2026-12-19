@@ -323,6 +323,132 @@ object DeviceSpecsCollector {
 
     fun collectHostSummaryText(context: Context?, hasUsbHost: Boolean? = null): String =
         collectHostSpecs(context, hasUsbHost).joinToString("\n")
+
+    /**
+     * Collects rich read-only hardware/software specs of the target phone/tablet
+     * connected over USB OTG ADB (or Wireless ADB) so Live Logs and Bug Reports
+     * include complete diagnostics for BOTH host and target devices.
+     */
+    fun collectAdbTargetSpecs(
+        driverSummary: String,
+        adbMode: String,
+        adbBanner: String,
+        execShell: (String) -> String
+    ): List<String> {
+        val script = """
+            echo "MFG=${'$'}(getprop ro.product.manufacturer 2>/dev/null)"
+            echo "BRAND=${'$'}(getprop ro.product.brand 2>/dev/null)"
+            echo "MODEL=${'$'}(getprop ro.product.model 2>/dev/null)"
+            echo "DEV=${'$'}(getprop ro.product.device 2>/dev/null)"
+            echo "PROD=${'$'}(getprop ro.product.name 2>/dev/null)"
+            echo "BOARD=${'$'}(getprop ro.product.board 2>/dev/null)"
+            echo "PLAT=${'$'}(getprop ro.board.platform 2>/dev/null)"
+            echo "HW=${'$'}(getprop ro.hardware 2>/dev/null)"
+            echo "MTK=${'$'}(getprop ro.mediatek.platform 2>/dev/null)"
+            echo "REL=${'$'}(getprop ro.build.version.release 2>/dev/null)"
+            echo "SDK=${'$'}(getprop ro.build.version.sdk 2>/dev/null)"
+            echo "PATCH=${'$'}(getprop ro.build.version.security_patch 2>/dev/null)"
+            echo "DISP=${'$'}(getprop ro.build.display.id 2>/dev/null)"
+            echo "FP=${'$'}(getprop ro.build.fingerprint 2>/dev/null)"
+            echo "BL=${'$'}(getprop ro.bootloader 2>/dev/null)"
+            echo "BB=${'$'}(getprop gsm.version.baseband 2>/dev/null)"
+            echo "ABI=${'$'}(getprop ro.product.cpu.abilist 2>/dev/null)"
+            echo "LOCKED=${'$'}(getprop ro.boot.flash.locked 2>/dev/null)"
+            echo "VBMETA=${'$'}(getprop ro.boot.vbmeta.device_state 2>/dev/null)"
+            echo "OEMSUP=${'$'}(getprop ro.oem_unlock_supported 2>/dev/null)"
+            echo "OEMALLOW=${'$'}(getprop sys.oem_unlock_allowed 2>/dev/null)"
+            echo "SLOT=${'$'}(getprop ro.boot.slot_suffix 2>/dev/null)"
+            echo "AB=${'$'}(getprop ro.build.ab_update 2>/dev/null)"
+            echo "CSC=${'$'}(getprop ro.csc.sales_code 2>/dev/null)"
+            echo "KERN=${'$'}(uname -r 2>/dev/null)"
+        """.trimIndent()
+
+        val raw = runCatching { execShell(script) }.getOrDefault("")
+        val kv = mutableMapOf<String, String>()
+        raw.lineSequence().forEach { line ->
+            val idx = line.indexOf('=')
+            if (idx > 0) {
+                val k = line.substring(0, idx).trim()
+                val v = line.substring(idx + 1).trim()
+                if (v.isNotBlank()) kv[k] = v
+            }
+        }
+
+        val lines = mutableListOf<String>()
+        if (driverSummary.isNotBlank()) {
+            lines.add("Target USB Link: $driverSummary · ADB Mode=$adbMode")
+        }
+
+        val mfg = kv["MFG"].orEmpty()
+        val brand = kv["BRAND"].orEmpty()
+        val model = kv["MODEL"].orEmpty()
+        val dev = kv["DEV"].orEmpty()
+        val prod = kv["PROD"].orEmpty()
+        if (mfg.isNotBlank() || model.isNotBlank() || dev.isNotBlank()) {
+            val brandPart = if (brand.isNotBlank() && !brand.equals(mfg, ignoreCase = true)) " [$brand]" else ""
+            lines.add("Target Model: $mfg$brandPart $model (device=${dev.ifBlank { "?" }}, product=${prod.ifBlank { "?" }})".trim())
+        } else if (adbBanner.isNotBlank()) {
+            lines.add("Target ADB Banner: $adbBanner")
+        }
+
+        val socParts = listOfNotNull(
+            kv["PLAT"]?.let { "platform=$it" },
+            kv["MTK"]?.let { "mtk=$it" },
+            kv["HW"]?.let { "hw=$it" },
+            kv["BOARD"]?.let { "board=$it" }
+        ).distinct()
+        if (socParts.isNotEmpty()) {
+            lines.add("Target SoC / Board: ${socParts.joinToString(" · ")}")
+        }
+
+        val rel = kv["REL"].orEmpty()
+        val sdk = kv["SDK"].orEmpty()
+        val patch = kv["PATCH"].orEmpty()
+        if (rel.isNotBlank() || sdk.isNotBlank()) {
+            val patchStr = if (patch.isNotBlank()) " · Patch: $patch" else ""
+            lines.add("Target Android OS: ${rel.ifBlank { "?" }} (SDK ${sdk.ifBlank { "?" }})$patchStr")
+        }
+
+        val disp = kv["DISP"].orEmpty()
+        val bl = kv["BL"].orEmpty()
+        val bb = kv["BB"].orEmpty()
+        if (disp.isNotBlank() || bl.isNotBlank() || bb.isNotBlank()) {
+            val buildParts = listOfNotNull(
+                disp.takeIf { it.isNotBlank() }?.let { "build=$it" },
+                bl.takeIf { it.isNotBlank() }?.let { "bl=$it" },
+                bb.takeIf { it.isNotBlank() }?.let { "bb=$it" }
+            )
+            lines.add("Target Build / BL: ${buildParts.joinToString(" · ")}")
+        }
+
+        val abi = kv["ABI"].orEmpty()
+        val kern = kv["KERN"].orEmpty()
+        val csc = kv["CSC"].orEmpty()
+        val slot = kv["SLOT"].orEmpty()
+        val ab = kv["AB"].orEmpty()
+        val extraParts = listOfNotNull(
+            abi.takeIf { it.isNotBlank() }?.let { "ABIs=$it" },
+            kern.takeIf { it.isNotBlank() }?.let { "kernel=$it" },
+            csc.takeIf { it.isNotBlank() }?.let { "CSC=$it" },
+            if (slot.isNotBlank() || ab.isNotBlank()) "slot=${slot.ifBlank { "A-only" }} (ab=${ab.ifBlank { "no" }})" else null
+        )
+        if (extraParts.isNotEmpty()) {
+            lines.add("Target Arch / Slot: ${extraParts.joinToString(" · ")}")
+        }
+
+        val lockParts = listOfNotNull(
+            kv["LOCKED"]?.let { "flash.locked=$it" },
+            kv["VBMETA"]?.let { "vbmeta=$it" },
+            kv["OEMSUP"]?.let { "oem_unlock_supported=$it" },
+            kv["OEMALLOW"]?.let { "oem_unlock_allowed=$it" }
+        )
+        if (lockParts.isNotEmpty()) {
+            lines.add("Target Bootloader Lock Props: ${lockParts.joinToString(" · ")}")
+        }
+
+        kv["FP"]?.let { lines.add("Target Fingerprint: $it") }
+        return lines
+    }
 }
 
 object BugReportBuilder {

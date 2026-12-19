@@ -109,6 +109,7 @@ import fastlaneEnChangelog51 from '@/android-native/fastlane/metadata/android/en
 import fastlaneEnChangelog52 from '@/android-native/fastlane/metadata/android/en-US/changelogs/52.txt?raw';
 import fastlaneEnChangelog53 from '@/android-native/fastlane/metadata/android/en-US/changelogs/53.txt?raw';
 import fastlaneEnChangelog54 from '@/android-native/fastlane/metadata/android/en-US/changelogs/54.txt?raw';
+import fastlaneEnChangelog55 from '@/android-native/fastlane/metadata/android/en-US/changelogs/55.txt?raw';
 import fastlaneFaTitle from '@/android-native/fastlane/metadata/android/fa-IR/title.txt?raw';
 import fastlaneFaShort from '@/android-native/fastlane/metadata/android/fa-IR/short_description.txt?raw';
 import fastlaneFaFull from '@/android-native/fastlane/metadata/android/fa-IR/full_description.txt?raw';
@@ -157,6 +158,7 @@ import fastlaneFaChangelog51 from '@/android-native/fastlane/metadata/android/fa
 import fastlaneFaChangelog52 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/52.txt?raw';
 import fastlaneFaChangelog53 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/53.txt?raw';
 import fastlaneFaChangelog54 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/54.txt?raw';
+import fastlaneFaChangelog55 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/55.txt?raw';
 
 const LICENSE_MIT_TEXT = `MIT License
 
@@ -323,6 +325,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/en-US/changelogs/52.txt', content: fastlaneEnChangelog52 },
   { path: 'fastlane/metadata/android/en-US/changelogs/53.txt', content: fastlaneEnChangelog53 },
   { path: 'fastlane/metadata/android/en-US/changelogs/54.txt', content: fastlaneEnChangelog54 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/55.txt', content: fastlaneEnChangelog55 },
   { path: 'fastlane/metadata/android/fa-IR/title.txt', content: fastlaneFaTitle },
   { path: 'fastlane/metadata/android/fa-IR/short_description.txt', content: fastlaneFaShort },
   { path: 'fastlane/metadata/android/fa-IR/full_description.txt', content: fastlaneFaFull },
@@ -371,6 +374,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/fa-IR/changelogs/52.txt', content: fastlaneFaChangelog52 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/53.txt', content: fastlaneFaChangelog53 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/54.txt', content: fastlaneFaChangelog54 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/55.txt', content: fastlaneFaChangelog55 },
 ];
 
 const CRC32_TABLE = (() => {

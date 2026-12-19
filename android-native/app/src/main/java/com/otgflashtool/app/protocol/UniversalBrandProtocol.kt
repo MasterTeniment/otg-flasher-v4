@@ -46,6 +46,8 @@ enum class BrandFlashProfile(
             BrandOemCommand("خواندن متغیرها (getvar:all)", "Read All Vars (getvar:all)", "getvar:all"),
             BrandOemCommand("ورود به FastbootD", "Reboot FastbootD", "reboot-fastboot"),
             BrandOemCommand("بررسی قابلیت آنلاک", "Check Unlock Ability", "flashing get_unlock_ability"),
+            BrandOemCommand("وضعیت قفل (مدیاتک/قدیمی)", "Check Unlocked (LK)", "getvar:unlocked"),
+            BrandOemCommand("آنلاک قدیمی / مدیاتک (oem unlock)", "oem unlock (MTK/Legacy)", "oem unlock", requiresConfirm = true),
             BrandOemCommand("اطلاعات بوت‌لودر OEM", "OEM Device Info", "oem device-info")
         )
     ),
@@ -77,6 +79,8 @@ enum class BrandFlashProfile(
         oemCommands = listOf(
             BrandOemCommand("دریافت کد آنلاک Moto", "oem get_unlock_data", "oem get_unlock_data"),
             BrandOemCommand("متغیرهای Fastboot", "getvar:all", "getvar:all"),
+            BrandOemCommand("وضعیت قفل (مدیاتک/لنوو)", "getvar:unlocked", "getvar:unlocked"),
+            BrandOemCommand("آنلاک لنوو/مدیاتک (oem unlock)", "oem unlock (Lenovo/MTK)", "oem unlock", requiresConfirm = true),
             BrandOemCommand("شروع fb_mode_set", "oem fb_mode_set", "oem fb_mode_set"),
             BrandOemCommand("پایان fb_mode_clear", "oem fb_mode_clear", "oem fb_mode_clear"),
             BrandOemCommand("تست آنلاک بوت‌لودر", "flashing unlock", "flashing unlock", requiresConfirm = true)
@@ -262,6 +266,7 @@ enum class BrandFlashProfile(
             BrandOemCommand("متغیرهای دستگاه (getvar:all)", "getvar:all", "getvar:all"),
             BrandOemCommand("بررسی قابلیت آنلاک", "flashing get_unlock_ability", "flashing get_unlock_ability"),
             BrandOemCommand("ورود به FastbootD", "reboot-fastboot", "reboot-fastboot"),
+            BrandOemCommand("آنلاک مدیاتک (oem unlock)", "oem unlock (MTK)", "oem unlock", requiresConfirm = true),
             BrandOemCommand("آنلاک بوت‌لودر", "flashing unlock", "flashing unlock", requiresConfirm = true)
         )
     )

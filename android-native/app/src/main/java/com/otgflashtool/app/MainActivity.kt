@@ -282,7 +282,7 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.3.5"
+private const val APP_VERSION_LABEL = "v4.3.6"
 
 private data class LogLineItem(
     val id: Long,
@@ -335,6 +335,9 @@ class MainActivity : ComponentActivity() {
     private var shellCscReport by mutableStateOf<SamsungShellCscReport?>(null)
     private var fastbootInfo by mutableStateOf<FastbootDeviceInfo?>(null)
     private var lowLevelProbeResult by mutableStateOf<LowLevelChipsetProbeResult?>(null)
+    private var lastTargetSpecLines by mutableStateOf<List<String>>(emptyList())
+    private var lastTargetSpecHeader by mutableStateOf("")
+    private var lastTargetSpecTimestamp by mutableStateOf("")
     private var pitEntries by mutableStateOf<List<PitEntry>>(emptyList())
     private var statusMessage by mutableStateOf("")
     private var isStatusError by mutableStateOf(false)
@@ -1042,20 +1045,32 @@ class MainActivity : ComponentActivity() {
             lines.add("ADB Mode ($transport): ${adbModeState.ifBlank { adb.adbMode }} · Banner=${adb.banner.ifBlank { "none" }}")
         }
         fastbootInfo?.let { fb ->
-            lines.add(
-                "Fastboot Target: product=${fb.product.ifBlank { "?" }}, slot=${fb.currentSlot.ifBlank { "?" }}, " +
-                    "fastbootd=${fb.isUserspace.ifBlank { "?" }}, unlocked=${fb.unlocked.ifBlank { "?" }}, " +
-                    "bootloader=${fb.bootloaderVersion.ifBlank { "?" }}"
-            )
+            fb.toSpecLines().forEach { lines.add(it) }
         }
         samAtInfo?.let { sam ->
             lines.add(
                 "Samsung AT Target: model=${sam.model.ifBlank { "?" }}, pda=${sam.pdaVersion.ifBlank { "?" }}, " +
-                    "csc=${sam.cscCode.ifBlank { "?" }}, preconfg=${sam.currentPreconfg.ifBlank { "?" }}"
+                    "csc=${sam.cscCode.ifBlank { "?" }}, group=${sam.carrierGroup.ifBlank { "?" }}, " +
+                    "sn=${sam.serialNumber.ifBlank { "?" }}, preconfg=${sam.currentPreconfg.ifBlank { "?" }}"
             )
+            if (sam.supportedCscs.isNotEmpty()) {
+                lines.add("Samsung AT Supported CSCs (${sam.supportedCscs.size}): ${sam.supportedCscs.take(24).joinToString(", ")}")
+            }
         }
         lowLevelProbeResult?.let { ll ->
             lines.add("Low-Level Chipset Probe: ${ll.headline} · ${ll.chipName} · ${ll.details.joinToString(" | ")}")
+        }
+        if (lastTargetSpecLines.isNotEmpty()) {
+            val headerSuffix = buildString {
+                if (lastTargetSpecHeader.isNotBlank()) append(" ($lastTargetSpecHeader")
+                if (lastTargetSpecTimestamp.isNotBlank()) {
+                    append(if (lastTargetSpecHeader.isNotBlank()) " @ $lastTargetSpecTimestamp)" else " ($lastTargetSpecTimestamp)")
+                } else if (lastTargetSpecHeader.isNotBlank()) {
+                    append(")")
+                }
+            }
+            lines.add("--- Last Connected OTG Target Snapshot$headerSuffix ---")
+            lastTargetSpecLines.forEach { lines.add(it) }
         }
         if (attachedDevices.isNotEmpty()) {
             attachedDevices.forEachIndexed { idx, dev ->
@@ -1537,6 +1552,16 @@ class MainActivity : ComponentActivity() {
                             binding.close()
                             return@Thread
                         }
+                        val specLines = buildList {
+                            add("Target USB Link: ${binding.driverProfile.driverLabel} (${NativeUsbCore.describeDevice(device)}) · Protocol=SAMSUNG_AT_MODEM")
+                            if (info != null) {
+                                add("Target Model: ${info.model.ifBlank { "?" }} · FW=${info.pdaVersion.ifBlank { "?" }} · CSC=${info.cscCode.ifBlank { "?" }} · Group=${info.carrierGroup.ifBlank { "?" }}")
+                                if (info.serialNumber.isNotBlank()) add("Target Serial: ${info.serialNumber}")
+                                if (info.supportedCscs.isNotEmpty()) add("Target Supported CSCs (${info.supportedCscs.size}): ${info.supportedCscs.take(24).joinToString(", ")}")
+                            }
+                        }
+                        val specTime = formatTimestamp()
+                        specLines.forEach { addLog("Target Spec | $it") }
                         promoted = true
                         val summary = listOfNotNull(
                             info?.model?.takeIf { it.isNotBlank() },
@@ -1547,6 +1572,9 @@ class MainActivity : ComponentActivity() {
                                 activeBinding = binding
                                 activeAtModem = modem
                                 samAtInfo = info
+                                lastTargetSpecLines = specLines
+                                lastTargetSpecHeader = "SAMSUNG_AT · ${NativeUsbCore.describeDevice(device)}"
+                                lastTargetSpecTimestamp = specTime
                                 statusMessage = "Samsung AT Modem — ${summary.ifBlank { NativeUsbCore.describeDevice(device) }}"
                             } else {
                                 Thread { runCatching { binding.close() } }.start()
@@ -1567,6 +1595,33 @@ class MainActivity : ComponentActivity() {
                             binding.close()
                             return@Thread
                         }
+                        val devDesc = NativeUsbCore.describeDevice(device)
+                        val adbSpecLines = if (!adb.adbMode.equals("sideload", ignoreCase = true)) {
+                            runCatching {
+                                DeviceSpecsCollector.collectAdbTargetSpecs(
+                                    driverSummary = "${binding.driverProfile.driverLabel} ($devDesc)",
+                                    adbMode = adb.adbMode,
+                                    adbBanner = banner,
+                                    execShell = { cmd -> adb.shell(cmd, timeoutMs = 4500) }
+                                )
+                            }.getOrElse {
+                                listOf(
+                                    "Target USB Link: ${binding.driverProfile.driverLabel} ($devDesc) · ADB Mode=${adb.adbMode}",
+                                    "Target ADB Banner: ${banner.ifBlank { "none" }}"
+                                )
+                            }
+                        } else {
+                            listOf(
+                                "Target USB Link: ${binding.driverProfile.driverLabel} ($devDesc) · ADB Mode=sideload",
+                                "Target ADB Banner: ${banner.ifBlank { "none" }}"
+                            )
+                        }
+                        if (usbConnectEpoch.get() != epoch) {
+                            binding.close()
+                            return@Thread
+                        }
+                        val specTime = formatTimestamp()
+                        adbSpecLines.forEach { addLog("Target Spec | $it") }
                         val companionModem = if (binding.supportsSamsungAtModem && !adb.adbMode.equals("sideload", ignoreCase = true)) {
                             SamsungAtModemProtocol(binding)
                         } else {
@@ -1579,7 +1634,10 @@ class MainActivity : ComponentActivity() {
                                 activeAdb = adb
                                 activeAtModem = companionModem
                                 adbModeState = adb.adbMode
-                                statusMessage = "ADB (${adb.adbMode}) — ${banner.ifBlank { NativeUsbCore.describeDevice(device) }}"
+                                lastTargetSpecLines = adbSpecLines
+                                lastTargetSpecHeader = "ADB · $devDesc"
+                                lastTargetSpecTimestamp = specTime
+                                statusMessage = "ADB (${adb.adbMode}) — ${banner.ifBlank { devDesc }}"
                             } else {
                                 Thread { runCatching { binding.close() } }.start()
                             }
@@ -1599,6 +1657,15 @@ class MainActivity : ComponentActivity() {
                             binding.close()
                             return@Thread
                         }
+                        val devDesc = NativeUsbCore.describeDevice(device)
+                        val fbSpecLines = buildList {
+                            add("Target USB Link: ${binding.driverProfile.driverLabel} ($devDesc) · Protocol=FASTBOOT")
+                            if (info != null) {
+                                addAll(info.toSpecLines())
+                            }
+                        }
+                        val specTime = formatTimestamp()
+                        fbSpecLines.forEach { addLog("Target Spec | $it") }
                         val prod = info?.product?.ifBlank { "" } ?: ""
                         addLog("Fastboot ready (product=${prod.ifBlank { "unknown" }}).")
                         promoted = true
@@ -1607,8 +1674,11 @@ class MainActivity : ComponentActivity() {
                                 activeBinding = binding
                                 activeFastboot = fb
                                 fastbootInfo = info
+                                lastTargetSpecLines = fbSpecLines
+                                lastTargetSpecHeader = "FASTBOOT · ${prod.ifBlank { devDesc }}"
+                                lastTargetSpecTimestamp = specTime
                                 if (selectedTab == 0) flashSubTab = 1
-                                statusMessage = "Fastboot — ${prod.ifBlank { NativeUsbCore.describeDevice(device) }}"
+                                statusMessage = "Fastboot — ${prod.ifBlank { devDesc }}"
                             } else {
                                 Thread { runCatching { binding.close() } }.start()
                             }
@@ -1625,6 +1695,14 @@ class MainActivity : ComponentActivity() {
                             binding.close()
                             return@Thread
                         }
+                        val devDesc = NativeUsbCore.describeDevice(device)
+                        val llSpecLines = buildList {
+                            add("Target USB Link: ${binding.driverProfile.driverLabel} ($devDesc) · Protocol=${binding.protocol}")
+                            add("Target Chipset Probe: ${probe.headline} · ${probe.chipName}")
+                            probe.details.take(6).forEach { add("Target Detail: $it") }
+                        }
+                        val specTime = formatTimestamp()
+                        llSpecLines.forEach { addLog("Target Spec | $it") }
                         promoted = true
                         val targetFlashSub = when (binding.protocol) {
                             DetectedProtocol.EDL_9008, DetectedProtocol.MTK_BROM -> 2
@@ -1634,6 +1712,9 @@ class MainActivity : ComponentActivity() {
                             if (usbConnectEpoch.get() == epoch) {
                                 activeBinding = binding
                                 lowLevelProbeResult = probe
+                                lastTargetSpecLines = llSpecLines
+                                lastTargetSpecHeader = "${binding.protocol} · ${probe.chipName.ifBlank { devDesc }}"
+                                lastTargetSpecTimestamp = specTime
                                 isStatusError = false
                                 selectedTab = 0
                                 flashSubTab = targetFlashSub
@@ -4121,6 +4202,7 @@ class MainActivity : ComponentActivity() {
                                     lowLevelProbe = lowLevelProbeResult,
                                     fastbootAllVars = fastbootAllVars,
                                     onReadFastbootAllVars = {
+                                        if (isBusy) return@MultiBrandFlasherCard
                                         val fb = activeFastboot
                                         if (fb != null) {
                                             scope.launch {
@@ -4224,24 +4306,31 @@ class MainActivity : ComponentActivity() {
                                         }
                                     },
                                     onRunOemCommand = { cmd ->
+                                        if (isBusy) return@MultiBrandFlasherCard
                                         val fb = activeFastboot
                                         if (fb != null) {
                                             scope.launch {
                                                 isBusy = true
                                                 try {
-                                                    addLog("fastboot > $cmd")
                                                     val res = withContext(Dispatchers.IO) {
-                                                        fb.sendCommand(cmd, timeoutMs = 25000)
+                                                        if (cmd.trim().equals("getvar:all", ignoreCase = true)) {
+                                                            val vars = fb.readAllVariables { addLog(it) }
+                                                            runOnUiThread { fastbootAllVars = vars }
+                                                            com.otgflashtool.app.protocol.FastbootResult(
+                                                                status = if (vars.isNotEmpty()) "OKAY" else "FAIL",
+                                                                message = "${vars.size} vars read",
+                                                                infoLines = emptyList()
+                                                            )
+                                                        } else {
+                                                            fb.smartExecuteBootloaderCommand(cmd, timeoutMs = 25000) { addLog(it) }
+                                                        }
                                                     }
-                                                    res.infoLines.forEach { addLog("INFO: $it") }
                                                     if (res.status == "OKAY") {
                                                         isStatusError = false
                                                         statusMessage = "OKAY: ${res.message.ifBlank { cmd }}"
-                                                        addLog("OKAY (${res.message})")
                                                     } else {
                                                         isStatusError = true
                                                         statusMessage = "${res.status}: ${res.message}"
-                                                        addLog("${res.status}: ${res.message}")
                                                     }
                                                 } catch (e: Exception) {
                                                     isStatusError = true
@@ -4848,13 +4937,24 @@ class MainActivity : ComponentActivity() {
                         onRunAdbShell = {
                             if (isBusy) return@AdbFastbootTab
                             val adb = activeAdb ?: return@AdbFastbootTab
+                            val cleanCmd = adbCommand.trim()
                             isBusy = true
                             scope.launch {
                                 try {
-                                    addLog("adb shell > $adbCommand")
-                                    val res = withContext(Dispatchers.IO) { adb.shell(adbCommand) }
-                                    adbOutput = res.ifBlank { s.adbEmptyOutput }
-                                    addLog(adbOutput.take(240))
+                                    val rebootMatch = Regex("""^(?:adb\s+)?reboot(?:\s+([a-zA-Z0-9_-]+))?$""", RegexOption.IGNORE_CASE).matchEntire(cleanCmd)
+                                    if (rebootMatch != null) {
+                                        val target = rebootMatch.groupValues.getOrNull(1).orEmpty().trim()
+                                        addLog("ADB reboot -> ${target.ifBlank { "system" }} (routed from shell)")
+                                        withContext(Dispatchers.IO) { adb.reboot(target) }
+                                        adbOutput = s.adbRebootSent(target.ifBlank { s.adbRestartBtn })
+                                        isStatusError = false
+                                        statusMessage = adbOutput
+                                    } else {
+                                        addLog("adb shell > $adbCommand")
+                                        val res = withContext(Dispatchers.IO) { adb.shell(adbCommand) }
+                                        adbOutput = res.ifBlank { s.adbEmptyOutput }
+                                        addLog(adbOutput.take(240))
+                                    }
                                 } catch (e: Exception) {
                                     addLog("ADB Shell error: ${e.message}")
                                     adbOutput = e.message ?: "ADB Error"
@@ -5357,10 +5457,9 @@ class MainActivity : ComponentActivity() {
                             isBusy = true
                             scope.launch {
                                 try {
-                                    addLog("fastboot > $cmd")
-                                    val r = withContext(Dispatchers.IO) { fb.sendCommand(cmd) }
-                                    r.infoLines.forEach { addLog("INFO: $it") }
-                                    addLog("${r.status}: ${r.message}")
+                                    val r = withContext(Dispatchers.IO) {
+                                        fb.smartExecuteBootloaderCommand(cmd) { addLog(it) }
+                                    }
                                     isStatusError = r.status == "FAIL"
                                     statusMessage = "${r.status}: ${r.message.ifBlank { cmd }}"
                                 } catch (e: Exception) {
@@ -9922,13 +10021,45 @@ class MainActivity : ComponentActivity() {
                         }
                     }
 
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedButton(
+                            onClick = { pendingOemCmd = "oem unlock" },
+                            enabled = fbReady,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (currentLanguage.isRtl) "oem unlock (مدیاتک / قدیمی)" else "oem unlock (MTK / Legacy)",
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                        OutlinedButton(
+                            onClick = { pendingOemCmd = "oem lock" },
+                            enabled = fbReady,
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                            modifier = Modifier.weight(1f)
+                        ) {
+                            Text(
+                                text = if (currentLanguage.isRtl) "oem lock (قدیمی)" else "oem lock (Legacy)",
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+
                     pendingOemCmd?.let { cmdToRun ->
                         AlertDialog(
                             onDismissRequest = { pendingOemCmd = null },
                             title = { Text(s.fastbootOemConfirmTitle, fontWeight = FontWeight.Bold, fontSize = 15.sp) },
                             text = {
                                 Text(
-                                    text = if (cmdToRun == "flashing unlock") s.fastbootOemUnlockConfirmBody else s.fastbootOemLockConfirmBody,
+                                    text = if (cmdToRun.contains("unlock", ignoreCase = true)) s.fastbootOemUnlockConfirmBody else s.fastbootOemLockConfirmBody,
                                     fontSize = 12.sp,
                                     lineHeight = 19.sp
                                 )
