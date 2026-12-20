@@ -667,7 +667,7 @@ fun RootAndToolkitTab(
             }
         }
 
-        // 2) Focused Sub-section Navigation Bar inside Root & Recovery Tab (4 sub-tabs)
+        // 2) Focused Sub-section Navigation Bar inside Root & Recovery Tab (6 sub-tabs)
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -802,53 +802,6 @@ fun RootAndToolkitTab(
                     formatBytes = formatBytes
                 )
 
-                else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                    ProTargetScopeCard(
-                        isFa = isFa,
-                        onTargetOtg = proTargetOtg,
-                        onTargetOtgChange = onProTargetOtgChange
-                    )
-                    KnoxSpooferCard(
-                        isFa = isFa,
-                        isBusy = isBusy,
-                        knoxReport = knoxReport,
-                        onInspectKnox = onInspectKnox,
-                        onApplyKnoxSpoof = onApplyKnoxSpoof,
-                        onRevertKnoxSpoof = onRevertKnoxSpoof
-                    )
-                    AntiImeiVitalBackupCard(
-                        isFa = isFa,
-                        isBusy = isBusy,
-                        vitalBackupSummary = vitalBackupSummary,
-                        onRunVitalBackup = onRunVitalBackup
-                    )
-                    BootloopAnalyzerCard(
-                        isFa = isFa,
-                        isBusy = isBusy,
-                        bootloopDiagnosis = bootloopDiagnosis,
-                        onRunBootloopAnalyzer = onRunBootloopAnalyzer
-                    )
-                    TerminalEmulatorSection(
-                        isFa = isFa,
-                        sessions = terminalSessions,
-                        activeSessionId = activeTerminalSessionId,
-                        targetAdbReady = targetAdbReady,
-                        hasHostRoot = hasHostPrivilegedRoot,
-                        shizukuReady = shizukuStatus.isReady,
-                        macros = terminalMacros,
-                        onSelectSession = onSelectTerminalSession,
-                        onCreateSession = onCreateTerminalSession,
-                        onCloseSession = onCloseTerminalSession,
-                        onChangeSessionMode = onChangeTerminalMode,
-                        onRunCommand = onRunTerminalCommand,
-                        onClearSession = onClearTerminalSession,
-                        onCancelSession = onCancelTerminalSession,
-                        onRunMacro = onRunTerminalMacro,
-                        onSaveMacro = onSaveTerminalMacro,
-                        onDeleteMacro = onDeleteTerminalMacro
-                    )
-                }
-
                 4 -> RootLocalCscCard(
                     isFa = isFa,
                     isBusy = isBusy,
@@ -896,6 +849,53 @@ fun RootAndToolkitTab(
                         onEditLegacyDirect = onEditBuildPropLegacy,
                         onRemoveSystemlessModule = onRemoveBuildPropModule,
                         onCopyPropLine = onCopyBuildPropLine
+                    )
+                }
+
+                else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    ProTargetScopeCard(
+                        isFa = isFa,
+                        onTargetOtg = proTargetOtg,
+                        onTargetOtgChange = onProTargetOtgChange
+                    )
+                    KnoxSpooferCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        knoxReport = knoxReport,
+                        onInspectKnox = onInspectKnox,
+                        onApplyKnoxSpoof = onApplyKnoxSpoof,
+                        onRevertKnoxSpoof = onRevertKnoxSpoof
+                    )
+                    AntiImeiVitalBackupCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        vitalBackupSummary = vitalBackupSummary,
+                        onRunVitalBackup = onRunVitalBackup
+                    )
+                    BootloopAnalyzerCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        bootloopDiagnosis = bootloopDiagnosis,
+                        onRunBootloopAnalyzer = onRunBootloopAnalyzer
+                    )
+                    TerminalEmulatorSection(
+                        isFa = isFa,
+                        sessions = terminalSessions,
+                        activeSessionId = activeTerminalSessionId,
+                        targetAdbReady = targetAdbReady,
+                        hasHostRoot = hasHostPrivilegedRoot,
+                        shizukuReady = shizukuStatus.isReady,
+                        macros = terminalMacros,
+                        onSelectSession = onSelectTerminalSession,
+                        onCreateSession = onCreateTerminalSession,
+                        onCloseSession = onCloseTerminalSession,
+                        onChangeSessionMode = onChangeTerminalMode,
+                        onRunCommand = onRunTerminalCommand,
+                        onClearSession = onClearTerminalSession,
+                        onCancelSession = onCancelTerminalSession,
+                        onRunMacro = onRunTerminalMacro,
+                        onSaveMacro = onSaveTerminalMacro,
+                        onDeleteMacro = onDeleteTerminalMacro
                     )
                 }
             }
