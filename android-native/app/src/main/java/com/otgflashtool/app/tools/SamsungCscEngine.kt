@@ -279,7 +279,7 @@ object SamsungCscEngine {
 
     /**
      * Applies a rooted Samsung CSC change on THIS phone with mandatory EFS backup first.
-     * Supports updating existing `/efs/imei/*code*.dat` files, runtime `resetprop` override,
+     * Supports updating existing EFS CSC dat files (`mps_code.dat`, `omcnw_code.dat`, `sales_code.dat`), runtime `resetprop` override,
      * and optional persistent `/data/adb/service.d/98_otg_csc_spoof.sh`.
      */
     fun applyRootHostCsc(
@@ -390,7 +390,7 @@ object SamsungCscEngine {
     }
 
     /**
-     * Restores original backed-up `/efs/imei/*code*.dat` files and removes the persistent CSC boot script.
+     * Restores original backed-up EFS CSC dat files (`mps_code.dat`, `omcnw_code.dat`, `sales_code.dat`) and removes the persistent CSC boot script.
      */
     fun restoreRootHostCscBackup(
         context: android.content.Context,
