@@ -50,7 +50,10 @@ import peerLinkEngineKt from '@/android-native/app/src/main/java/com/otgflashtoo
 import multiAppToolboxEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/MultiAppToolboxEngine.kt?raw';
 import stockRestoreAndPatchEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/StockRestoreAndPatchEngine.kt?raw';
 import samsungCscEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/SamsungCscEngine.kt?raw';
+import patchFinderEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/PatchFinderEngine.kt?raw';
+import buildPropEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/BuildPropEngine.kt?raw';
 import rootAndToolkitTabKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt?raw';
+import rootPowerToolsUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt?raw';
 import terminalEmulatorUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt?raw';
 import hybridRecoveryUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt?raw';
 import proToolkitUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt?raw';
@@ -110,6 +113,7 @@ import fastlaneEnChangelog52 from '@/android-native/fastlane/metadata/android/en
 import fastlaneEnChangelog53 from '@/android-native/fastlane/metadata/android/en-US/changelogs/53.txt?raw';
 import fastlaneEnChangelog54 from '@/android-native/fastlane/metadata/android/en-US/changelogs/54.txt?raw';
 import fastlaneEnChangelog55 from '@/android-native/fastlane/metadata/android/en-US/changelogs/55.txt?raw';
+import fastlaneEnChangelog56 from '@/android-native/fastlane/metadata/android/en-US/changelogs/56.txt?raw';
 import fastlaneFaTitle from '@/android-native/fastlane/metadata/android/fa-IR/title.txt?raw';
 import fastlaneFaShort from '@/android-native/fastlane/metadata/android/fa-IR/short_description.txt?raw';
 import fastlaneFaFull from '@/android-native/fastlane/metadata/android/fa-IR/full_description.txt?raw';
@@ -159,6 +163,7 @@ import fastlaneFaChangelog52 from '@/android-native/fastlane/metadata/android/fa
 import fastlaneFaChangelog53 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/53.txt?raw';
 import fastlaneFaChangelog54 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/54.txt?raw';
 import fastlaneFaChangelog55 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/55.txt?raw';
+import fastlaneFaChangelog56 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/56.txt?raw';
 
 const LICENSE_MIT_TEXT = `MIT License
 
@@ -266,7 +271,10 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/java/com/otgflashtool/app/tools/MultiAppToolboxEngine.kt', content: multiAppToolboxEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/StockRestoreAndPatchEngine.kt', content: stockRestoreAndPatchEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/SamsungCscEngine.kt', content: samsungCscEngineKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/tools/PatchFinderEngine.kt', content: patchFinderEngineKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/tools/BuildPropEngine.kt', content: buildPropEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt', content: rootAndToolkitTabKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt', content: rootPowerToolsUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt', content: terminalEmulatorUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt', content: hybridRecoveryUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt', content: proToolkitUiKt },
@@ -326,6 +334,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/en-US/changelogs/53.txt', content: fastlaneEnChangelog53 },
   { path: 'fastlane/metadata/android/en-US/changelogs/54.txt', content: fastlaneEnChangelog54 },
   { path: 'fastlane/metadata/android/en-US/changelogs/55.txt', content: fastlaneEnChangelog55 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/56.txt', content: fastlaneEnChangelog56 },
   { path: 'fastlane/metadata/android/fa-IR/title.txt', content: fastlaneFaTitle },
   { path: 'fastlane/metadata/android/fa-IR/short_description.txt', content: fastlaneFaShort },
   { path: 'fastlane/metadata/android/fa-IR/full_description.txt', content: fastlaneFaFull },
@@ -375,6 +384,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/fa-IR/changelogs/53.txt', content: fastlaneFaChangelog53 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/54.txt', content: fastlaneFaChangelog54 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/55.txt', content: fastlaneFaChangelog55 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/56.txt', content: fastlaneFaChangelog56 },
 ];
 
 const CRC32_TABLE = (() => {

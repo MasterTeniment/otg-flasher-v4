@@ -198,7 +198,13 @@ import com.otgflashtool.app.tools.PeerRemoteRebootTarget
 import com.otgflashtool.app.tools.RawProgramStep
 import com.otgflashtool.app.tools.RepairToolCategory
 import com.otgflashtool.app.tools.RepairToolkitCatalog
+import com.otgflashtool.app.tools.BuildPropEngine
+import com.otgflashtool.app.tools.BuildPropEntry
+import com.otgflashtool.app.tools.BuildPropSource
+import com.otgflashtool.app.tools.DiscoveredPatchFile
+import com.otgflashtool.app.tools.PatchFinderEngine
 import com.otgflashtool.app.tools.SamsungCscEngine
+import com.otgflashtool.app.tools.SamsungRootCscReport
 import com.otgflashtool.app.tools.SamsungShellCscReport
 import com.otgflashtool.app.tools.StockPackageInspectSummary
 import com.otgflashtool.app.tools.StockRestoreAndPatchEngine
@@ -282,7 +288,7 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.3.6"
+private const val APP_VERSION_LABEL = "v4.3.7"
 
 private data class LogLineItem(
     val id: Long,
@@ -1824,6 +1830,11 @@ class MainActivity : ComponentActivity() {
         var pendingApkToZipSource by remember { mutableStateOf<PickedFile?>(null) }
         var samCscInput by remember { mutableStateOf("XSG") }
         val hostPassiveCscReport = remember { SamsungCscEngine.readHostPassiveSummary() }
+        var rootCscReport by remember { mutableStateOf<SamsungRootCscReport?>(null) }
+        var rootCscCodeInput by remember { mutableStateOf("XSG") }
+        var discoveredPatchFiles by remember { mutableStateOf<List<DiscoveredPatchFile>>(emptyList()) }
+        var buildPropSource by remember { mutableStateOf(BuildPropSource.GETPROP) }
+        var buildPropEntries by remember { mutableStateOf<List<BuildPropEntry>>(emptyList()) }
         var showSafBrowserDialog by remember { mutableStateOf(false) }
         var safBrowserEntries by remember { mutableStateOf<List<SafTreeFileEntry>>(emptyList()) }
 
@@ -2472,6 +2483,69 @@ class MainActivity : ComponentActivity() {
                     } finally {
                         progressFraction = 0f
                         progressLabel = ""
+                        isBusy = false
+                    }
+                }
+            }
+        }
+
+        val patchFinderTreePicker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocumentTree()) { treeUri ->
+            if (treeUri != null) {
+                runCatching {
+                    contentResolver.takePersistableUriPermission(treeUri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                scope.launch {
+                    isBusy = true
+                    progressFraction = 0.3f
+                    progressLabel = if (currentLanguage.isRtl) "در حال اسکن و دسته‌بندی فایل‌های پچ..." else "Scanning & categorizing patch files..."
+                    try {
+                        val found = withContext(Dispatchers.IO) {
+                            PatchFinderEngine.scanSafTreeForPatches(contentResolver, treeUri)
+                        }
+                        discoveredPatchFiles = found
+                        isStatusError = false
+                        statusMessage = if (currentLanguage.isRtl) {
+                            "${found.size} فایل پچ/بکاپ پیدا و دسته‌بندی شد ✅"
+                        } else {
+                            "${found.size} patch/backup files indexed & categorized ✅"
+                        }
+                        addLog("Patch Finder (SAF): ${found.size} files found.")
+                    } catch (e: Exception) {
+                        isStatusError = true
+                        statusMessage = e.message ?: "Patch Finder Error"
+                        addLog("Patch Finder Error: ${e.message}")
+                    } finally {
+                        progressFraction = 0f
+                        progressLabel = ""
+                        isBusy = false
+                    }
+                }
+            }
+        }
+
+        val buildPropExportLauncher = rememberLauncherForActivityResult(
+            ActivityResultContracts.CreateDocument("text/plain")
+        ) { uri ->
+            if (uri != null) {
+                val snapshot = buildPropEntries
+                val srcLabel = buildPropSource.path
+                scope.launch {
+                    isBusy = true
+                    try {
+                        val count = withContext(Dispatchers.IO) {
+                            BuildPropEngine.exportPropsToUri(this@MainActivity, uri, snapshot, srcLabel)
+                        }
+                        isStatusError = false
+                        statusMessage = if (currentLanguage.isRtl) {
+                            "$count پراپرتی در فایل ذخیره شد ✅"
+                        } else {
+                            "Exported $count properties ✅"
+                        }
+                        addLog("build.prop exported ($count entries from $srcLabel).")
+                    } catch (e: Exception) {
+                        isStatusError = true
+                        statusMessage = e.message ?: "Export Error"
+                    } finally {
                         isBusy = false
                     }
                 }
@@ -7391,6 +7465,346 @@ class MainActivity : ComponentActivity() {
                                         isBusy = false
                                     }
                                 }
+                            },
+                            hostPassiveCscReport = hostPassiveCscReport,
+                            rootCscReport = rootCscReport,
+                            rootCscCodeInput = rootCscCodeInput,
+                            onRootCscCodeInputChange = { rootCscCodeInput = it },
+                            onInspectRootCsc = {
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val report = withContext(Dispatchers.IO) {
+                                                SamsungCscEngine.inspectRootHostCsc(
+                                                    context = this@MainActivity,
+                                                    useShizukuRoot = useShizukuRoot,
+                                                    onLog = { addLog(it) }
+                                                )
+                                            }
+                                            rootCscReport = report
+                                            isStatusError = false
+                                            statusMessage = if (currentLanguage.isRtl) {
+                                                "بررسی EFS/CSC همین گوشی انجام شد: ${report.activeCsc.ifBlank { "?" }} (${report.availableFirmwareCscs.size} کد رام) ✅"
+                                            } else {
+                                                "Host CSC/EFS read: ${report.activeCsc.ifBlank { "?" }} (${report.availableFirmwareCscs.size} firmware CSCs) ✅"
+                                            }
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Root CSC Inspect Error"
+                                            addLog("Root CSC Inspect Error: ${e.message}")
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onApplyRootCsc = { code, updateEfs, useResetprop, persistBoot ->
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val msg = withContext(Dispatchers.IO) {
+                                                SamsungCscEngine.applyRootHostCsc(
+                                                    context = this@MainActivity,
+                                                    useShizukuRoot = useShizukuRoot,
+                                                    targetCsc = code,
+                                                    updateEfsFiles = updateEfs,
+                                                    applyResetprop = useResetprop,
+                                                    persistAcrossBoots = persistBoot,
+                                                    onLog = { addLog(it) }
+                                                )
+                                            }
+                                            rootCscReport = runCatching {
+                                                withContext(Dispatchers.IO) {
+                                                    SamsungCscEngine.inspectRootHostCsc(this@MainActivity, useShizukuRoot) { }
+                                                }
+                                            }.getOrNull() ?: rootCscReport
+                                            isStatusError = false
+                                            statusMessage = msg
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Root CSC Apply Error"
+                                            addLog("Root CSC Apply Error: ${e.message}")
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onRestoreRootCsc = {
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val msg = withContext(Dispatchers.IO) {
+                                                SamsungCscEngine.restoreRootHostCscBackup(
+                                                    context = this@MainActivity,
+                                                    useShizukuRoot = useShizukuRoot,
+                                                    onLog = { addLog(it) }
+                                                )
+                                            }
+                                            isStatusError = false
+                                            statusMessage = msg
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Root CSC Restore Error"
+                                            addLog("Root CSC Restore Error: ${e.message}")
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onLaunchLocalPreconfigDirect = {
+                                val (ok, msg) = SamsungCscEngine.launchLocalPreconfigDirect(this@MainActivity)
+                                isStatusError = !ok
+                                statusMessage = if (ok) {
+                                    if (currentLanguage.isRtl) "منوی Preconfig همین گوشی باز شد ✅" else msg
+                                } else {
+                                    if (currentLanguage.isRtl) "باز کردن مستقیم Preconfig در این رام محدود است؛ از تغییر CSC روت‌شده، Shizuku یا شماره‌گیر *#272*IMEI# استفاده کنید." else msg
+                                }
+                                addLog("Local Preconfig Direct: $msg")
+                            },
+                            onLaunchPreconfigShizuku = onLaunchPreconfigAction,
+                            onOpenDialerCode = { code -> openDialerCode(code) },
+                            onRebootHostRoot = {
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            withContext(Dispatchers.IO) {
+                                                RootEngine.execPrivileged(this@MainActivity, useShizukuRoot, "sync && reboot", 10L)
+                                            }
+                                            isStatusError = false
+                                            statusMessage = if (currentLanguage.isRtl) "دستور ریبوت سیستم ارسال شد." else "System reboot triggered."
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Reboot Error"
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            discoveredPatchFiles = discoveredPatchFiles,
+                            onScanPatchFolderSaf = { patchFinderTreePicker.launch(null) },
+                            onScanPatchFilesRoot = {
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        progressFraction = 0.35f
+                                        progressLabel = if (currentLanguage.isRtl) "اسکن عمیق روت..." else "Root deep scanning..."
+                                        try {
+                                            val found = withContext(Dispatchers.IO) {
+                                                PatchFinderEngine.scanDeviceWithRoot(
+                                                    context = this@MainActivity,
+                                                    useShizukuRoot = useShizukuRoot,
+                                                    onLog = { addLog(it) }
+                                                )
+                                            }
+                                            discoveredPatchFiles = found
+                                            isStatusError = false
+                                            statusMessage = if (currentLanguage.isRtl) {
+                                                "اسکن عمیق روت تمام شد: ${found.size} فایل یافت و دسته‌بندی شد ✅"
+                                            } else {
+                                                "Root scan complete: ${found.size} files categorized ✅"
+                                            }
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Root Scan Error"
+                                            addLog("Root Patch Scan Error: ${e.message}")
+                                        } finally {
+                                            progressFraction = 0f
+                                            progressLabel = ""
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onClearPatchFinder = { discoveredPatchFiles = emptyList() },
+                            onComputePatchSha256 = { item ->
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val hash = withContext(Dispatchers.IO) {
+                                                PatchFinderEngine.computeSha256Short(this@MainActivity, useShizukuRoot, item)
+                                            }
+                                            discoveredPatchFiles = discoveredPatchFiles.map {
+                                                if (it.id == item.id) it.copy(sha256Short = hash) else it
+                                            }
+                                            isStatusError = false
+                                            statusMessage = "SHA-256 (${item.name}): $hash"
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "SHA-256 Error"
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onCopyPatchPath = { path ->
+                                copyTextToClipboard("Patch Path", path, if (currentLanguage.isRtl) "مسیر فایل کپی شد ✅" else "Path copied ✅")
+                            },
+                            onSendPatchToQueue = { item ->
+                                val uri = item.uri
+                                if (uri != null) {
+                                    val newQueueItem = MultiFlashQueueItem(
+                                        id = "${System.currentTimeMillis()}_${item.name.hashCode()}",
+                                        uri = uri,
+                                        name = item.name,
+                                        size = item.sizeBytes,
+                                        type = RootEngine.classifyQueueFile(item.name),
+                                        enabled = true
+                                    )
+                                    queueItems.add(newQueueItem)
+                                    rootToolkitSubTab = 0
+                                    isStatusError = false
+                                    statusMessage = if (currentLanguage.isRtl) {
+                                        "${item.name} به صف فلش (Flashify) اضافه شد ✅"
+                                    } else {
+                                        "${item.name} added to Multi-Queue ✅"
+                                    }
+                                }
+                            },
+                            buildPropSource = buildPropSource,
+                            onBuildPropSourceChange = { buildPropSource = it },
+                            buildPropEntries = buildPropEntries,
+                            onLoadBuildProp = { src ->
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val list = withContext(Dispatchers.IO) {
+                                                BuildPropEngine.loadProperties(
+                                                    context = this@MainActivity,
+                                                    source = src,
+                                                    hasRootOrShizukuRoot = rootStatusState.isGranted || shizukuStatusState.isRootMode,
+                                                    useShizukuRoot = useShizukuRoot,
+                                                    onLog = { addLog(it) }
+                                                )
+                                            }
+                                            buildPropEntries = list
+                                            isStatusError = false
+                                            statusMessage = if (currentLanguage.isRtl) {
+                                                "${list.size} پراپرتی از ${src.labelFa} بارگذاری شد ✅"
+                                            } else {
+                                                "Loaded ${list.size} properties from ${src.labelEn} ✅"
+                                            }
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "build.prop Load Error"
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onBackupBuildProps = {
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val msg = withContext(Dispatchers.IO) {
+                                                BuildPropEngine.backupBuildPropToSdcard(this@MainActivity, useShizukuRoot) { addLog(it) }
+                                            }
+                                            isStatusError = false
+                                            statusMessage = msg
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "build.prop Backup Error"
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onExportBuildPropsSaf = {
+                                buildPropExportLauncher.launch("${buildPropSource.name.lowercase(Locale.US)}_build.prop")
+                            },
+                            onApplyBuildPropResetprop = { key, value ->
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val msg = withContext(Dispatchers.IO) {
+                                                BuildPropEngine.applyResetprop(this@MainActivity, useShizukuRoot, key, value) { addLog(it) }
+                                            }
+                                            isStatusError = false
+                                            statusMessage = msg
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "resetprop Error"
+                                            addLog("resetprop Error: ${e.message}")
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onSaveBuildPropModule = { key, value ->
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val msg = withContext(Dispatchers.IO) {
+                                                BuildPropEngine.upsertSystemlessModuleProp(this@MainActivity, useShizukuRoot, key, value) { addLog(it) }
+                                            }
+                                            isStatusError = false
+                                            statusMessage = msg
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Systemless Module Error"
+                                            addLog("Systemless Module Error: ${e.message}")
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onEditBuildPropLegacy = { key, value ->
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val msg = withContext(Dispatchers.IO) {
+                                                BuildPropEngine.editLegacySystemBuildProp(this@MainActivity, useShizukuRoot, key, value) { addLog(it) }
+                                            }
+                                            isStatusError = false
+                                            statusMessage = msg
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Direct build.prop Error"
+                                            addLog("Direct build.prop Error: ${e.message}")
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onRemoveBuildPropModule = {
+                                if (!isBusy) {
+                                    scope.launch {
+                                        isBusy = true
+                                        try {
+                                            val msg = withContext(Dispatchers.IO) {
+                                                BuildPropEngine.removeSystemlessModule(this@MainActivity, useShizukuRoot) { addLog(it) }
+                                            }
+                                            isStatusError = false
+                                            statusMessage = msg
+                                        } catch (e: Exception) {
+                                            isStatusError = true
+                                            statusMessage = e.message ?: "Remove Module Error"
+                                        } finally {
+                                            isBusy = false
+                                        }
+                                    }
+                                }
+                            },
+                            onCopyBuildPropLine = { line ->
+                                copyTextToClipboard("build.prop", line, if (currentLanguage.isRtl) "خط پراپرتی کپی شد ✅" else "Property copied ✅")
                             },
                             onBridgeAction = ::handleBridgeAction,
                             formatBytes = ::formatBytes

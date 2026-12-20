@@ -111,6 +111,11 @@ import com.otgflashtool.app.tools.StockPackageInspectSummary
 import com.otgflashtool.app.tools.TerminalMacro
 import com.otgflashtool.app.tools.TerminalSessionState
 import com.otgflashtool.app.tools.TerminalTransportMode
+import com.otgflashtool.app.tools.BuildPropEntry
+import com.otgflashtool.app.tools.BuildPropSource
+import com.otgflashtool.app.tools.DiscoveredPatchFile
+import com.otgflashtool.app.tools.SamsungRootCscReport
+import com.otgflashtool.app.tools.SamsungShellCscReport
 import com.otgflashtool.app.tools.VitalBackupSummary
 import java.util.Locale
 
@@ -227,6 +232,38 @@ fun RootAndToolkitTab(
     onPickSelfRestoreFile: (String) -> Unit,
     onClearSelfRestoreFile: (String) -> Unit,
     onExecuteCleanSelfRestore: (String, Boolean, Boolean, Boolean, Boolean) -> Unit,
+    // Root-only Local/Rooted Samsung Change CSC
+    hostPassiveCscReport: SamsungShellCscReport,
+    rootCscReport: SamsungRootCscReport?,
+    rootCscCodeInput: String,
+    onRootCscCodeInputChange: (String) -> Unit,
+    onInspectRootCsc: () -> Unit,
+    onApplyRootCsc: (String, Boolean, Boolean, Boolean) -> Unit,
+    onRestoreRootCsc: () -> Unit,
+    onLaunchLocalPreconfigDirect: () -> Unit,
+    onLaunchPreconfigShizuku: () -> Unit,
+    onOpenDialerCode: (String) -> Unit,
+    onRebootHostRoot: () -> Unit,
+    // Categorized Patch File Finder
+    discoveredPatchFiles: List<DiscoveredPatchFile>,
+    onScanPatchFolderSaf: () -> Unit,
+    onScanPatchFilesRoot: () -> Unit,
+    onClearPatchFinder: () -> Unit,
+    onComputePatchSha256: (DiscoveredPatchFile) -> Unit,
+    onCopyPatchPath: (String) -> Unit,
+    onSendPatchToQueue: (DiscoveredPatchFile) -> Unit,
+    // build.prop Inspector & Editor
+    buildPropSource: BuildPropSource,
+    onBuildPropSourceChange: (BuildPropSource) -> Unit,
+    buildPropEntries: List<BuildPropEntry>,
+    onLoadBuildProp: (BuildPropSource) -> Unit,
+    onBackupBuildProps: () -> Unit,
+    onExportBuildPropsSaf: () -> Unit,
+    onApplyBuildPropResetprop: (String, String) -> Unit,
+    onSaveBuildPropModule: (String, String) -> Unit,
+    onEditBuildPropLegacy: (String, String) -> Unit,
+    onRemoveBuildPropModule: () -> Unit,
+    onCopyBuildPropLine: (String) -> Unit,
     // Bridge back to main tabs
     onBridgeAction: (InAppBridgeAction) -> Unit,
     formatBytes: (Long) -> String
@@ -237,8 +274,8 @@ fun RootAndToolkitTab(
     val rt = remember(appLang) { rtStringsFor(appLang) }
     val isFa = appLang.isRtl
     val hasHostPrivilegedRoot = rootStatus.isGranted || shizukuStatus.isRootMode
-    val activeSubTab = selectedSubTab.coerceIn(0, 3)
-    val rootScrollStates = remember { List(4) { ScrollState(0) } }
+    val activeSubTab = selectedSubTab.coerceIn(0, 5)
+    val rootScrollStates = remember { List(6) { ScrollState(0) } }
 
     Column(
         modifier = Modifier
@@ -657,11 +694,21 @@ fun RootAndToolkitTab(
                 label = rt.subTabProSuite,
                 onClick = { onSelectSubTab(3) }
             )
+            SubSectionButton(
+                selected = activeSubTab == 4,
+                label = rt.subTabLocalCsc,
+                onClick = { onSelectSubTab(4) }
+            )
+            SubSectionButton(
+                selected = activeSubTab == 5,
+                label = rt.subTabPatchAndProp,
+                onClick = { onSelectSubTab(5) }
+            )
         }
 
         KeepAliveInlineSwitch(
             selectedKey = activeSubTab,
-            keys = listOf(0, 1, 2, 3),
+            keys = listOf(0, 1, 2, 3, 4, 5),
             modifier = Modifier.fillMaxWidth()
         ) { subKey ->
             when (subKey) {
@@ -799,6 +846,56 @@ fun RootAndToolkitTab(
                         onRunMacro = onRunTerminalMacro,
                         onSaveMacro = onSaveTerminalMacro,
                         onDeleteMacro = onDeleteTerminalMacro
+                    )
+                }
+
+                4 -> RootLocalCscCard(
+                    isFa = isFa,
+                    isBusy = isBusy,
+                    hasHostPrivilegedRoot = hasHostPrivilegedRoot,
+                    shizukuReady = shizukuStatus.isReady,
+                    hostPassiveReport = hostPassiveCscReport,
+                    rootCscReport = rootCscReport,
+                    targetCscInput = rootCscCodeInput,
+                    onTargetCscInputChange = onRootCscCodeInputChange,
+                    onInspectRootCsc = onInspectRootCsc,
+                    onApplyRootCsc = onApplyRootCsc,
+                    onRestoreRootCsc = onRestoreRootCsc,
+                    onLaunchLocalPreconfigDirect = onLaunchLocalPreconfigDirect,
+                    onLaunchPreconfigShizuku = onLaunchPreconfigShizuku,
+                    onOpenDialerCode = onOpenDialerCode,
+                    onRebootDeviceRoot = onRebootHostRoot
+                )
+
+                5 -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                    PatchFileFinderCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        hasHostPrivilegedRoot = hasHostPrivilegedRoot,
+                        discoveredFiles = discoveredPatchFiles,
+                        onScanSafFolder = onScanPatchFolderSaf,
+                        onScanWithRoot = onScanPatchFilesRoot,
+                        onClearResults = onClearPatchFinder,
+                        onComputeSha256 = onComputePatchSha256,
+                        onCopyPath = onCopyPatchPath,
+                        onSendToQueue = onSendPatchToQueue,
+                        formatBytes = formatBytes
+                    )
+                    BuildPropManagerCard(
+                        isFa = isFa,
+                        isBusy = isBusy,
+                        hasHostPrivilegedRoot = hasHostPrivilegedRoot,
+                        selectedSource = buildPropSource,
+                        onSelectSource = onBuildPropSourceChange,
+                        entries = buildPropEntries,
+                        onLoadSource = onLoadBuildProp,
+                        onBackupAllProps = onBackupBuildProps,
+                        onExportPropsSaf = onExportBuildPropsSaf,
+                        onApplyResetprop = onApplyBuildPropResetprop,
+                        onSaveSystemlessModuleProp = onSaveBuildPropModule,
+                        onEditLegacyDirect = onEditBuildPropLegacy,
+                        onRemoveSystemlessModule = onRemoveBuildPropModule,
+                        onCopyPropLine = onCopyBuildPropLine
                     )
                 }
             }
