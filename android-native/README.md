@@ -1,7 +1,7 @@
 <div align="center">
 
 # OTG FlashTool — Mobile-to-Mobile USB Firmware Flasher 📱⚡
-### اپلیکیشن نیتیو فلش موبایل به موبایل با کابل OTG (بدون کامپیوتر و بدون روت)
+### اپلیکیشن نیتیو فلش موبایل به موبایل با کابل OTG (بدون کامپیوتر)
 
 <p>
   <a href="#english"><img src="https://img.shields.io/badge/🇺🇸%20English-Read%20in%20English-2563EB?style=for-the-badge" alt="English"></a>
@@ -27,14 +27,19 @@
 
 **OTG FlashTool** (`com.otgflashtool.app`) is an independent, open-source native Android utility built with **Kotlin** and **Jetpack Compose** that lets you flash firmware packages, inspect PIT partition tables, and execute **ADB / Fastboot** commands on a second Android device directly over a **USB OTG cable** — eliminating the need for a PC.
 
+> **Note:** This is the actively maintained repository (current version **v4.3.7**). The older [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) repository is no longer updated.
+
 ### ✨ Features
 * **PC-Free Flashing:** Flash firmware directly from one Android device to another via USB OTG.
-* **No Root Required:** Operates exclusively through the official Android USB Host API (`android.hardware.usb`) with zero changes to the host OS.
+* **No Root Required for Flashing:** Firmware flashing, ADB / Fastboot, OTG Change CSC, read-only `build.prop` inspection, and SAF Patch File Finder operate exclusively through official Android APIs (`android.hardware.usb` & SAF) with zero changes to the host OS. Optional advanced tools inside the **Root** tab require `su` or Shizuku Root (`uid=0`).
 * **4-File Package Support (Download Mode v2 & v3):** Supports **BL**, **AP**, **CP**, and **CSC / HOME_CSC** slots (`.tar`, `.tar.md5`, `.lz4`, `.img`, `.bin`) plus automatic **PIT** reading.
 * **ADB & Fastboot Included:** One-tap reboot to Download Mode, Fastboot, or Recovery, interactive ADB Shell, and direct Fastboot `.img` partition flashing.
-* **Safe File Selection (SAF):** Uses Android's native Storage Access Framework (`ACTION_OPEN_DOCUMENT`) without requesting `MANAGE_EXTERNAL_STORAGE`.
+* **Samsung CSC, Patch Finder & `build.prop` Suite:** No-root Change CSC for a second phone (via OTG ADB / Shizuku / AT Modem), plus **Root-tab** tools for local/rooted Samsung Change CSC (with automatic EFS backup & `resetprop`), categorized **Patch File Finder** (SAF folder scan + optional Root deep scan), and **`build.prop` Inspector & Editor** (read/export without root; `resetprop`, systemless module, and legacy RW edit with root).
+* **Xiaomi / Redmi / POCO & MediaTek Support:** Protocol support for Xiaomi/Redmi/POCO and legacy **MediaTek LK** bootloader unlock fallback in Fastboot.
+* **Dynamic USB Driver Registry & Core Updater:** Updatable device-recognition rules and JSON core definitions (`driver-cores.json`) for better device detection and protocol fallback.
+* **Safe File Selection (SAF):** Uses Android's native Storage Access Framework (`ACTION_OPEN_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE`) without requesting `MANAGE_EXTERNAL_STORAGE`.
 * **Foreground Service Protection:** Runs a `dataSync` Foreground Service with live progress notification and `WakeLock` to prevent interruptions mid-flash.
-* **Bilingual App UI (English & Persian):** First-launch language selector with instant `LTR` / `RTL` switching anytime inside Settings.
+* **Multilingual App UI (14 Languages):** First-launch language selector with instant `LTR` / `RTL` switching anytime inside Settings (Persian, English, Arabic, Turkish, Chinese, Russian, Spanish, French, German, Portuguese, Hindi, Indonesian, Japanese, and Korean).
 
 ### 📋 Prerequisites
 1. **Host Device:** An Android phone/tablet (**Android 5.0+**) with **USB OTG Host** support and at least **40–50% battery**.
@@ -58,7 +63,7 @@
 
 ### 🛠️ Building from Source
     git clone https://github.com/MasterTeniment/otg-flasher-v4.git
-    cd otg-flasher-v4
+    cd otg-flasher-v4/android-native
     gradle assembleDebug
 
 ### ⚠️ Disclaimer
@@ -75,14 +80,19 @@
 
 **فلش‌تول OTG** (`com.otgflashtool.app`) یک ابزار نیتیو و متن‌باز (Open-Source) برای اندروید (ساخته‌شده با **Kotlin** و **Jetpack Compose**) است که به شما امکان می‌دهد فایل‌های رام را مستقیماً از یک گوشی اندرویدی دیگر با کابل **USB OTG** فلش بزنید، جدول پارتیشن `PIT` را بخوانید و دستورات **ADB** و **Fastboot** را اجرا کنید — بدون اینکه نیازی به کامپیوتر یا لپ‌تاپ داشته باشید.
 
+> **توجه:** این مخزن، مخزن اصلی و فعال پروژه است (نسخه فعلی **v4.3.7**). مخزن قدیمی [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) دیگر به‌روزرسانی نمی‌شود.
+
 ### ✨ ویژگی‌ها و امکانات
 * **فلش بدون نیاز به کامپیوتر:** انتقال و فلش مستقیم رام از موبایل به موبایل از طریق پورت USB OTG.
-* **بدون نیاز به روت (No Root):** عملکرد کاملاً استاندارد با استفاده از رابط رسمی `UsbManager` اندروید و بدون هیچ تغییری در سیستم‌عامل گوشی مبدا.
+* **فلش بدون نیاز به روت:** فلش رام، ADB/Fastboot، تغییر CSC گوشی دوم با OTG، مشاهده `build.prop` و اسکن پوشه در فایندر پچ بدون نیاز به روت و با رابط‌های رسمی اندروید (`UsbManager` و SAF) کار می‌کنند. ابزارهای پیشرفته داخل تب **روت** نیازمند دسترسی `su` یا Shizuku Root (`uid=0`) هستند.
 * **پشتیبانی از رام‌های ۴ فایله (Download Mode v2 و v3):** دارای ۴ اسلات مجزای **BL**، **AP**، **CP** و **CSC / HOME_CSC** با پشتیبانی از `.tar`، `.tar.md5`، `.lz4`، `.img` و `.bin` به همراه خواندن خودکار **PIT**.
 * **ابزار کامل ADB و Fastboot:** انتقال تک‌کلیکی به Download Mode، Fastboot و Recovery، اجرای دستورات ADB Shell و فلش مستقیم پارتیشن‌های `.img` در Fastboot.
-* **انتخاب ایمن فایل‌ها (SAF):** استفاده از فایل‌پیکر استاندارد اندروید (`ACTION_OPEN_DOCUMENT`) بدون درخواست دسترسی حساس به کل حافظه.
+* **تغییر CSC سامسونگ، فایندر پچ و مدیریت `build.prop`:** تغییر CSC بدون روت برای گوشی دوم (از طریق OTG / ADB / Shizuku / AT Modem)، به‌همراه ابزارهای داخل تب **روت** شامل تغییر CSC همین گوشی (با بکاپ خودکار EFS و `resetprop`)، **فایندر دسته‌بندی‌شده فایل‌های پچ** (اسکن پوشه با SAF + اسکن عمیق روت) و **ویرایشگر `build.prop`** (خواندن و خروجی بدون روت؛ `resetprop`، ماژول systemless و ویرایش مستقیم با روت).
+* **پشتیبانی از شیائومی / ردمی / پوکو و مدیاتک:** پشتیبانی از پروتکل‌های Xiaomi/Redmi/POCO و دستور جایگزین آنلاک بوت‌لودر **LK قدیمی مدیاتک** در Fastboot.
+* **رجیستری داینامیک درایور USB و به‌روزرسانی هسته:** قوانین قابل‌به‌روزرسانی برای تشخیص دستگاه و تعریف‌های JSON (`driver-cores.json`) برای تشخیص بهتر و جایگزینی پروتکل.
+* **انتخاب ایمن فایل‌ها (SAF):** استفاده از فایل‌پیکر استاندارد اندروید (`ACTION_OPEN_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE`) بدون درخواست دسترسی حساس به کل حافظه.
 * **محافظت در پس‌زمینه (Foreground Service):** دارای سرویس `dataSync` با نوتیفیکیشن زنده پیشرفت و `WakeLock` برای جلوگیری از قطع شدن وسط فلش.
-* **دو‌زبانه کامل (فارسی و انگلیسی):** انتخاب زبان در اولین اجرا و امکان تغییر زبان در هر زمان از بخش تنظیمات برنامه.
+* **چندزبانه واقعی (۱۴ زبان):** انتخاب زبان در اولین اجرا و امکان تغییر آنی جهت `RTL` / `LTR` در تنظیمات (فارسی، انگلیسی، عربی، ترکی، چینی، روسی، اسپانیایی، فرانسوی، آلمانی، پرتغالی، هندی، اندونزیایی، ژاپنی و کره‌ای).
 
 ### 📋 پیش‌نیازها
 1. **گوشی مبدا (Host):** یک گوشی یا تبلت اندرویدی (**اندروید ۵.۰ به بالا**) با پشتیبانی از **USB OTG** و شارژ حداقل **۴۰ تا ۵۰ درصد**.
@@ -103,6 +113,11 @@
 4. فایل‌های رام خود را در اسلات‌های مربوطه (**BL**، **AP**، **CP**، **CSC / HOME_CSC**) انتخاب کنید.
 5. پس از تایید اتصال و خوانده شدن جدول PIT، دکمه **شروع فلش** را لمس کنید.
 6. تا نمایش پیام `PASS!` و ریستارت خودکار گوشی مقصد، به هیچ عنوان کابل را جدا نکنید.
+
+### 🛠️ ساخت از سورس
+    git clone https://github.com/MasterTeniment/otg-flasher-v4.git
+    cd otg-flasher-v4/android-native
+    gradle assembleDebug
 
 ### ⚠️ سلب مسئولیت و نکات ایمنی
 * **مسئولیت استفاده از این نرم‌افزار کاملاً بر عهده کاربر است.** عملیات فلش رام همواره با ریسک‌هایی مانند از دست رفتن اطلاعات، بریک شدن دستگاه (Brick) یا ابطال گارانتی همراه است.
