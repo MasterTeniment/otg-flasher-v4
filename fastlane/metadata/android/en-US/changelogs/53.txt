@@ -1,0 +1,4 @@
+- Added USB Driver Core Updater & Downloader with live GitHub manifest update checks (driver-cores.json)
+- Dynamic hot-reloadable VID/PID & protocol core rules for Samsung (Loke v2/v3 & AT Modem), Google/Pixel/AOSP (ADB, FastbootD, Sideload), Xiaomi/Redmi/POCO, Qualcomm EDL 9008, MediaTek BROM/VCOM, Huawei/Honor Kirin COM 1.0, Universal OEM Flashmode/Fastboot, and UART Serial bridges
+- Added direct official PC driver downloads (Google USB Driver r13 ZIP, Android Platform-Tools ZIP) and official OEM driver portals
+- Added quick access shortcut from the USB OTG status card directly to Driver Core Updater in Settings

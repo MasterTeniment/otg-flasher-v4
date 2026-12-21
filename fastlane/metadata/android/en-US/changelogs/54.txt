@@ -1,0 +1,5 @@
+v4.3.5 - Dedicated Zero-Root Samsung Change CSC Section
+- Added a dedicated "Change CSC (No Root)" section directly inside the Flash tab (plus synced in ADB tab) with curated Multi-CSC presets (THR, XSG, EGY, ILO, KSA, THL, XXV, INS, EUX, DBT, BTU, TUR, XAA) and a Native Call Recording filter.
+- Added 1-tap switching from ADB to Samsung USB OTG AT Modem (CDC-ACM) for composite Samsung devices so AT+PRECONFG works without unplugging or turning off USB Debugging.
+- Enhanced SamsungAtModemProtocol to query AT+PRECONFG=1,1 supported CSC lists, AT+KSTRINGB=0,3 / AT+SWATD=0 unlock sequence, and clear firmware feedback.
+- Added Zero-Root Shizuku / OTG ADB CSC & OMC property reader (including /optics/configs/carriers bundled CSC folders) and hidden Samsung Preconfig menu launcher + *#0*# / *#06# dialer helpers.

@@ -1,0 +1,6 @@
+v4.3.6 - Legacy MediaTek LK Unlock Fallback & OTG Target Device Specs
+- Added automatic bootloader command fallback in FastbootProtocol (smartExecuteBootloaderCommand): legacy MediaTek LK bootloaders (kernel=lk) now seamlessly try `oem unlock` / `oem unlock-go` / `oem lock`, and `flashing get_unlock_ability` falls back to `getvar:unlocked`, `getvar:secure`, `oem lks`, and `oem device-info`.
+- Added dedicated legacy `oem unlock` and `oem lock` buttons directly inside the ADB/Fastboot OEM section, plus `getvar:unlocked` and `oem unlock` presets for Motorola/Lenovo, Transsion, and universal Fastboot devices.
+- Fixed typing `reboot` / `reboot <target>` inside the ADB Shell box to route directly through `adb.reboot(target)` instead of triggering a channel-closed shell error (-1).
+- Added busy guards on `getvar:all` and OEM command actions and deduplicated `getvar:all` INFO output lines to eliminate duplicate commands on double-tap.
+- Added full connected USB OTG target device specs (ADB properties, Fastboot LK/bootloader vars, Samsung AT modem fields, and low-level probe info) into Live Logs and a persistent last-connected target snapshot inside Bug Reports.

@@ -1,0 +1,4 @@
+v4.2.0:
+- Major Guide Tab Upgrade — Added a dedicated, interactive "0-to-100 Beginner Master Guide" section designed from scratch for newcomers:
+  • 6 structured, plain-language chapters covering 0% -> 100%: Host vs Target phone & OTG cables (plus Android 4.x/No-OTG solutions), Pre-flash safety & Anti-FRP Google Account checklist, Auto-finding firmware via the Smart Library & understanding BL/AP/CP/CSC/HOME_CSC, Choosing the right connection mode (Download Mode, Fastboot/FastbootD, ADB Sideload, MTK Preloader & EDL), Safe Root / Patched AP / Clean Unroot without a separate Root Checker app, and Troubleshooting + Beginner Glossary.
+- Fixed Kotlin compilation error in PeerLinkEngine.collectSelfPeerInfo() when reading host ABI and A/B partition flags.

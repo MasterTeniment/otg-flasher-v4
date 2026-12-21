@@ -1,0 +1,9 @@
+v4.3.0:
+- Major Tab Reorganization (Zero Feature Loss):
+  • Moved Multi-Brand Fastboot (Xiaomi, Motorola, OnePlus, Sony, LG, Nokia, Nothing, Asus, Unisoc), Huawei/Honor UPDATE.APP & Fastboot, Qualcomm EDL 9008 / MTK BROM Unbrick, Recovery & ROM Smart Library, and payload.bin / Firmware Parsers out of the Root tab into dedicated sub-tabs inside the main Flash tab.
+  • Moved Live Screen Mirror, Logcat Viewer, Split APK / Safe Debloater, Shop Diagnostics, PeerLink Wi-Fi Transfer, and Terminal into the ADB tab.
+  • Narrowed the Root & Toolkit tab strictly to Root Opt-In, Shizuku, Flashify Multi-Queue, Hybrid Recovery, Stock Restore/Clean Unroot, Knox 0x0, EFS/IMEI Backup, and Bootloop Analyzer.
+  • Added interactive Repair Boxes Directory directly to the Guide tab with smart deep links to every sub-tab.
+- Stability & Bug Fixes:
+  • Fixed USB connection race conditions and added automatic protocol-based tab/sub-tab switching.
+  • Moved SAF file resolution off the main thread onto Dispatchers.IO, added cancellation cleanup for partial files, fixed nested scroll issues, and fixed APK/XML parser & ADB/Fastboot cancellation edge cases.

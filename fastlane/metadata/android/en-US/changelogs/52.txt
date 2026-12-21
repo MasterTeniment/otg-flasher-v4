@@ -1,0 +1,8 @@
+v4.3.3:
+- UI & Multi-Brand Layout Fixes:
+  - Fixed sub-tab vertical card stacking inside KeepAliveInlineSwitch so Multi-Brand Fastboot, Huawei Service, EDL/MTK, and Payload/Parser cards no longer overlap or get clipped while scrolling.
+  - Added dedicated Xiaomi / Redmi / POCO Fastboot profile and upgraded the Multi-Brand selector to a wrapped grid showing all 15 supported brand profiles immediately.
+  - Removed the extra Sui/Root shortcut chip from the top app bar to keep the header clean and prevent subtitle truncation.
+- Android 12+ Compatibility & Release Signing Fix:
+  - Changed android.hardware.usb.host uses-feature to required="false" so Android devices without OTG host feature XML (such as One UI Core models) can install the APK without package validation errors.
+  - Switched CI artifacts to always build, zipalign, and v1/v2/v3 sign a Release APK with consistent certificate persistence (eliminating unsigned/debuggable package errors and boosting Compose UI smoothness).

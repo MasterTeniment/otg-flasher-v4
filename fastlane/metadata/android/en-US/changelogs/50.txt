@@ -1,0 +1,6 @@
+v4.3.1:
+- UI Performance & Navigation Lag Fixes:
+  • Eliminated main-thread stalls at startup, resume, and first composition by moving host device specs collection, Shizuku status probing, PeerLink network interface enumeration, custom ROM profile detection, and macro/library loading off the UI thread.
+  • Replaced destructive tab and sub-tab switching with keep-alive layout hosting so switching between Flash, ADB, Root, Guide, Logs, and Settings is instant and preserves scroll position and view state.
+  • Pre-cached USB Binder metadata and driver labels off-thread and debounced/batched terminal log updates using stable item keys.
+  • Converted the Guide & Repair Boxes Directory to lazy list rendering and cached localized string tables per language.
