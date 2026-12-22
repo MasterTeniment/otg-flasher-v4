@@ -119,7 +119,7 @@ fun ProGuardSuiteCard(
     var activeTab by remember { mutableIntStateOf(0) }
     var isWorking by remember { mutableStateOf(false) }
     var statusBanner by remember { mutableStateOf("") }
-    var confirmAction by remember { mutableStateOf<Pair<String, () -> Unit>?>(null) }
+    var confirmAction by remember { mutableStateOf<Pair<String, suspend () -> Unit>?>(null) }
 
     val useRoot = hasRoot
     val useShizuku = !hasRoot && hasShizuku
