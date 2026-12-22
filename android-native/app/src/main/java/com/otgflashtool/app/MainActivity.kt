@@ -289,7 +289,7 @@ private const val TELEGRAM_URL = "https://t.me/TenimentApps"
 private const val MAGISK_RELEASES_URL = "https://github.com/topjohnwu/Magisk/releases/latest"
 private const val SHIZUKU_DOWNLOAD_URL = "https://shizuku.rikka.app/download/"
 private const val DEVELOPER_EMAIL = "masterteniment@gmail.com"
-private const val APP_VERSION_LABEL = "v4.3.8"
+private const val APP_VERSION_LABEL = "v4.3.9"
 
 private data class LogLineItem(
     val id: Long,

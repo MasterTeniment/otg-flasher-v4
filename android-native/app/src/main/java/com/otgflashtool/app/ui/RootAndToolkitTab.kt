@@ -858,6 +858,12 @@ fun RootAndToolkitTab(
                         hasShizuku = shizukuStatus.isReady,
                         initiallyExpanded = false
                     )
+                    LinuxAndServiceCard(
+                        isFa = isFa,
+                        hasRoot = rootStatus.isGranted,
+                        hasShizuku = shizukuStatus.isReady,
+                        initiallyExpanded = false
+                    )
                 }
 
                 else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2810,7 +2816,7 @@ private fun RepairBoxesDirectoryFilterHeader(
             ) {
                 Icon(Icons.Default.Build, contentDescription = null, tint = Color(0xFF22D3EE), modifier = Modifier.size(20.dp))
                 Text(
-                    text = if (isFa) "دستیار جامع باکس‌ها، دانگل‌ها و ابزارهای تعمیراتی دنیا" else "Global Repair Boxes, Dongles & Free Tools Hub",
+                    text = if (isFa) "قابلیت‌های داخلی سرویس و تعمیرات (معادل باکس‌ها)" else "Built-In Servicing & Repair Capabilities",
                     fontWeight = FontWeight.Bold,
                     fontSize = 14.sp,
                     color = Color.White
@@ -2818,9 +2824,9 @@ private fun RepairBoxesDirectoryFilterHeader(
             }
             Text(
                 text = if (isFa) {
-                    "بهره‌گیری یکپارچه از منطق و گردش‌کار تمام ابزارهای رایگان و حرفه‌ای (Chimera, UnlockTool, Z3X, Octoplus, Hydra, UMT, EFT, Pandora, Infinity CM2, HCU, Odin, Mi Flash, SP Flash, QFIL, EasyJTAG, Borneo و...) همراه با اجرای معادل OTG داخل همین برنامه."
+                    "به‌جای لینک دانلود باکس‌های پولی ویندوزی، امکانات واقعی و مجاز داخل آن‌ها مستقیم در برنامه پیاده‌سازی شده‌اند: فلش ۵ فایله و CSC، پارتیشن‌منیجر lsblk، سلامت eMMC/UFS، بکاپ SHA-256، تنظیم کرنل، عیب‌یابی بیس‌بند/شبکه، Chroot لینوکس و گزارش پذیرش تعمیرگاه."
                 } else {
-                    "Unified directory & OTG workflow bridges across Chimera, UnlockTool, Z3X, Octoplus, Hydra, UMT, EFT, Pandora, CM2, HCU, Odin, SP Flash, QFIL, EasyJTAG & more."
+                    "No external paid Windows box download links — real authorized servicing capabilities are built directly in: 5-file Odin/CSC, lsblk & eMMC/UFS health, SHA-256 partition backups, kernel tuning, read-only modem/network diagnostics, Linux Chroot & repair intake reports."
                 },
                 fontSize = 11.sp,
                 color = Color(0xFF94A3B8),
@@ -2830,7 +2836,7 @@ private fun RepairBoxesDirectoryFilterHeader(
             OutlinedTextField(
                 value = toolkitSearch,
                 onValueChange = onToolkitSearchChange,
-                label = { Text(if (isFa) "جستجوی باکس، ابزار یا برند (مثل Chimera, Huawei, MTK, QFIL)" else "Search box, tool or brand", fontSize = 11.sp, maxLines = 1) },
+                label = { Text(if (isFa) "جستجوی قابلیت یا برند (مثل lsblk، هش، Huawei، MTK، EDL)" else "Search capability or brand", fontSize = 11.sp, maxLines = 1) },
                 leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(18.dp)) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth()
@@ -2914,33 +2920,38 @@ private fun RepairBoxToolItemCard(
                 color = Color(0xFFCBD5E1),
                 lineHeight = 16.sp
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                if (tool.bridgeAction != null) {
-                    Button(
-                        onClick = { onBridgeAction(tool.bridgeAction) },
-                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                        modifier = Modifier.weight(1.3f).height(32.dp)
-                    ) {
-                        Text(
-                            text = if (isFa) tool.bridgeLabelFa else tool.bridgeLabelEn,
-                            fontSize = 10.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                }
-                OutlinedButton(
-                    onClick = { onOpenExternalUrl(tool.officialUrl) },
-                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
-                    modifier = Modifier.weight(0.7f).height(32.dp)
+            val hasUrl = tool.officialUrl.isNotBlank()
+            if (tool.bridgeAction != null || hasUrl) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(13.dp))
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(if (isFa) "سایت رسمی" else "Website", fontSize = 10.sp, maxLines = 1)
+                    if (tool.bridgeAction != null) {
+                        Button(
+                            onClick = { onBridgeAction(tool.bridgeAction) },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF2563EB)),
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(if (hasUrl) 1.3f else 1f).height(32.dp)
+                        ) {
+                            Text(
+                                text = if (isFa) tool.bridgeLabelFa else tool.bridgeLabelEn,
+                                fontSize = 10.sp,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                    if (hasUrl) {
+                        OutlinedButton(
+                            onClick = { onOpenExternalUrl(tool.officialUrl) },
+                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                            modifier = Modifier.weight(0.7f).height(32.dp)
+                        ) {
+                            Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(13.dp))
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Text(if (isFa) "سایت رسمی" else "Website", fontSize = 10.sp, maxLines = 1)
+                        }
+                    }
                 }
             }
         }

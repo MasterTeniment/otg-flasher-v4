@@ -1,0 +1,9 @@
+- Removed all external paid Windows repair-box download links from the toolkit directory.
+- Added Built-In Service-Box & Linux Power Suite (collapsed by default, zero lag):
+  * Graphical lsblk /dev/block/by-name table, eMMC/UFS hardware wear check, dmesg I/O errors & single-partition dd backup with SHA256SUMS.txt.
+  * Reversible Linux kernel tuning (CPU governor, I/O scheduler, ZRAM, vm.swappiness) & sysctl preview.
+  * Read-only baseband/SIM/carrier diagnostics + Linux ip, ss/netstat & ping network checks.
+  * Linux Chroot/PRoot rootfs manager (Kali NetHunter, Alpine, Debian, Ubuntu) with copyable enter script & safe unmount.
+  * Streaming offline MD5 / SHA-256 firmware integrity verifier.
+  * Copyable repair-shop service intake report (battery health/cycles, CPU frequencies, bootloader, A/B slot, baseband, kernel).
+- Authorized servicing only (zero IMEI/FRP/lock-bypass exploits, 100% FOSS/F-Droid safe).
