@@ -56,11 +56,13 @@ import buildPropEngineKt from '@/android-native/app/src/main/java/com/otgflashto
 import ecosystemCatalogEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/EcosystemCatalogEngine.kt?raw';
 import proGuardSuiteEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/ProGuardSuiteEngine.kt?raw';
 import linuxAndServiceEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/LinuxAndServiceEngine.kt?raw';
+import securityAndRollbackEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/SecurityAndRollbackEngine.kt?raw';
 import rootAndToolkitTabKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt?raw';
 import rootPowerToolsUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt?raw';
 import ecosystemHubUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/EcosystemHubUi.kt?raw';
 import proGuardSuiteUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/ProGuardSuiteUi.kt?raw';
 import linuxAndServiceUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/LinuxAndServiceUi.kt?raw';
+import securityAndRollbackUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/SecurityAndRollbackUi.kt?raw';
 import terminalEmulatorUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt?raw';
 import hybridRecoveryUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt?raw';
 import proToolkitUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt?raw';
@@ -123,6 +125,7 @@ import fastlaneEnChangelog55 from '@/android-native/fastlane/metadata/android/en
 import fastlaneEnChangelog56 from '@/android-native/fastlane/metadata/android/en-US/changelogs/56.txt?raw';
 import fastlaneEnChangelog57 from '@/android-native/fastlane/metadata/android/en-US/changelogs/57.txt?raw';
 import fastlaneEnChangelog58 from '@/android-native/fastlane/metadata/android/en-US/changelogs/58.txt?raw';
+import fastlaneEnChangelog59 from '@/android-native/fastlane/metadata/android/en-US/changelogs/59.txt?raw';
 import fastlaneFaTitle from '@/android-native/fastlane/metadata/android/fa-IR/title.txt?raw';
 import fastlaneFaShort from '@/android-native/fastlane/metadata/android/fa-IR/short_description.txt?raw';
 import fastlaneFaFull from '@/android-native/fastlane/metadata/android/fa-IR/full_description.txt?raw';
@@ -175,6 +178,7 @@ import fastlaneFaChangelog55 from '@/android-native/fastlane/metadata/android/fa
 import fastlaneFaChangelog56 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/56.txt?raw';
 import fastlaneFaChangelog57 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/57.txt?raw';
 import fastlaneFaChangelog58 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/58.txt?raw';
+import fastlaneFaChangelog59 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/59.txt?raw';
 
 const LICENSE_MIT_TEXT = `MIT License
 
@@ -288,11 +292,13 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/java/com/otgflashtool/app/tools/EcosystemCatalogEngine.kt', content: ecosystemCatalogEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/ProGuardSuiteEngine.kt', content: proGuardSuiteEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/LinuxAndServiceEngine.kt', content: linuxAndServiceEngineKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/tools/SecurityAndRollbackEngine.kt', content: securityAndRollbackEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt', content: rootAndToolkitTabKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt', content: rootPowerToolsUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/EcosystemHubUi.kt', content: ecosystemHubUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/ProGuardSuiteUi.kt', content: proGuardSuiteUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/LinuxAndServiceUi.kt', content: linuxAndServiceUiKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/ui/SecurityAndRollbackUi.kt', content: securityAndRollbackUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt', content: terminalEmulatorUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt', content: hybridRecoveryUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt', content: proToolkitUiKt },
@@ -355,6 +361,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/en-US/changelogs/56.txt', content: fastlaneEnChangelog56 },
   { path: 'fastlane/metadata/android/en-US/changelogs/57.txt', content: fastlaneEnChangelog57 },
   { path: 'fastlane/metadata/android/en-US/changelogs/58.txt', content: fastlaneEnChangelog58 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/59.txt', content: fastlaneEnChangelog59 },
   { path: 'fastlane/metadata/android/fa-IR/title.txt', content: fastlaneFaTitle },
   { path: 'fastlane/metadata/android/fa-IR/short_description.txt', content: fastlaneFaShort },
   { path: 'fastlane/metadata/android/fa-IR/full_description.txt', content: fastlaneFaFull },
@@ -407,6 +414,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/fa-IR/changelogs/56.txt', content: fastlaneFaChangelog56 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/57.txt', content: fastlaneFaChangelog57 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/58.txt', content: fastlaneFaChangelog58 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/59.txt', content: fastlaneFaChangelog59 },
 ];
 
 const CRC32_TABLE = (() => {

@@ -1,0 +1,5 @@
+- Added Read-Only Security Status & Downgrade Compatibility Inspector (collapsed by default, zero lag):
+  * Displays live SELinux mode (Enforcing/Permissive), Verified Boot state, bootloader lock, dm-verity, vbmeta, dynamic partitions, and RO/RW/EROFS mount states for /, /system, /vendor, /product, /system_ext & /odm.
+  * Interactive multi-brand downgrade checker (Samsung Binary/Bit U/S comparator, Xiaomi ARB index check, generic security patch date warning) to prevent bricks before flashing.
+  * Safe customization & official recovery guide (reversible Systemless modules, untouched SHA-256 partition backups, official account recovery for FRP).
+- 100% read-only, FOSS/F-Droid safe (zero IMEI, FRP, SELinux, RO, or Anti-Rollback bypasses).
