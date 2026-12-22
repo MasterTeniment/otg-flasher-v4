@@ -54,9 +54,11 @@ import samsungCscEngineKt from '@/android-native/app/src/main/java/com/otgflasht
 import patchFinderEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/PatchFinderEngine.kt?raw';
 import buildPropEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/BuildPropEngine.kt?raw';
 import ecosystemCatalogEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/EcosystemCatalogEngine.kt?raw';
+import proGuardSuiteEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/ProGuardSuiteEngine.kt?raw';
 import rootAndToolkitTabKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt?raw';
 import rootPowerToolsUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt?raw';
 import ecosystemHubUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/EcosystemHubUi.kt?raw';
+import proGuardSuiteUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/ProGuardSuiteUi.kt?raw';
 import terminalEmulatorUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt?raw';
 import hybridRecoveryUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt?raw';
 import proToolkitUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt?raw';
@@ -280,9 +282,11 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/java/com/otgflashtool/app/tools/PatchFinderEngine.kt', content: patchFinderEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/BuildPropEngine.kt', content: buildPropEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/EcosystemCatalogEngine.kt', content: ecosystemCatalogEngineKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/tools/ProGuardSuiteEngine.kt', content: proGuardSuiteEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt', content: rootAndToolkitTabKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt', content: rootPowerToolsUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/EcosystemHubUi.kt', content: ecosystemHubUiKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/ui/ProGuardSuiteUi.kt', content: proGuardSuiteUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt', content: terminalEmulatorUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt', content: hybridRecoveryUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt', content: proToolkitUiKt },

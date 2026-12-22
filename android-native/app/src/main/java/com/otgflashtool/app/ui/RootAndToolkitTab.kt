@@ -852,6 +852,12 @@ fun RootAndToolkitTab(
                         onCopyPropLine = onCopyBuildPropLine
                     )
                     QuickOnlinePatchAndRootSection(isFa = isFa)
+                    ProGuardSuiteCard(
+                        isFa = isFa,
+                        hasRoot = rootStatus.isGranted,
+                        hasShizuku = shizukuStatus.isReady,
+                        initiallyExpanded = false
+                    )
                 }
 
                 else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
