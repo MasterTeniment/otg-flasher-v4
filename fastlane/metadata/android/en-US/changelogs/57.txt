@@ -1,5 +1,6 @@
 v4.3.8 (Build 57)
-- New exact Eye of Horus launcher icon (adaptive, round, monochrome, legacy mipmaps, transparent notification icon, and 512x512 Fastlane icon).
+- New ultra-sharp Eye of Horus vector launcher icon (smooth cubic Bezier paths, zero-ringing 2048px supersampled adaptive, round, monochrome, legacy mipmaps, notification icon, and 512x512 Fastlane icon).
+- Major tab-switching & scrolling performance fix: active-only SaveableStateHolder tab hosts, collapsed-by-default Global Finder Hub, 10-item pagination, lightweight link chips, lazy URL encoding on tap, paginated Patch Finder, and LazyColumn for build.prop.
 - Massive Global Finder Hub: 53 Custom ROMs worldwide (LineageOS, crDroid, Evolution X, PixelOS, RisingOS, DerpFest, Project Matrixx, Infinity X, AOSPA, GrapheneOS, CalyxOS, /e/OS, UN1CA, Treble GSI & more).
 - Custom Kernel Finder: 20 kernel families & GKI / AnyKernel3 / KernelSU / SUSFS lookup.
 - Kali NetHunter (Full, Lite, Rootless & NetHunter Pro) + 21 alternative/rare mobile OSes (Ubuntu Touch, postmarketOS, Droidian, Mobian, Sailfish OS, Windows on ARM / Renegade Project, Replicant, Maemo Leste, mobile-nixos, AsteroidOS & more).

@@ -7,20 +7,17 @@ import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
-import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.ExpandLess
+import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Search
@@ -38,6 +35,7 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -65,81 +63,30 @@ import com.otgflashtool.app.tools.OnlinePatchCategoryItem
 import com.otgflashtool.app.tools.RootMethodCatalogItem
 import java.util.Locale
 
-@OptIn(ExperimentalLayoutApi::class)
+private const val PAGE_STEP = 10
+
 @Composable
 fun EcosystemDiscoveryHubCard(
     isFa: Boolean,
     activeProfile: DeviceSpecProfile,
-    onOpenExternalUrl: (String) -> Unit
+    onOpenExternalUrl: (String) -> Unit,
+    initiallyExpanded: Boolean = false
 ) {
-    var selectedTab by remember { mutableStateOf(EcosystemTabCategory.ALL) }
+    // Collapsed by default so opening ROM Library or Root Sub-tab 5 is instant (< 5ms)
+    var isExpanded by remember { mutableStateOf(initiallyExpanded) }
+    // Default to a focused section instead of dumping all 114 cards synchronously
+    var selectedTab by remember { mutableStateOf(EcosystemTabCategory.ALT_OS_NETHUNTER) }
     var searchQuery by remember { mutableStateOf("") }
     var customWebQuery by remember { mutableStateOf("") }
+    var visibleLimit by remember(selectedTab, searchQuery) { mutableIntStateOf(PAGE_STEP) }
     var showUnofficialWarningDialog by remember { mutableStateOf<CatalogSearchLink?>(null) }
 
-    val q = searchQuery.trim().lowercase(Locale.US)
-
-    val filteredRoms = remember(q) {
-        if (q.isEmpty()) EcosystemCatalogEngine.ALL_WORLD_ROMS
-        else EcosystemCatalogEngine.ALL_WORLD_ROMS.filter {
-            it.name.lowercase(Locale.US).contains(q) ||
-                it.family.lowercase(Locale.US).contains(q) ||
-                it.summaryFa.lowercase(Locale.US).contains(q) ||
-                it.summaryEn.lowercase(Locale.US).contains(q) ||
-                it.tags.any { t -> t.contains(q) }
-        }
-    }
-
-    val filteredKernels = remember(q) {
-        if (q.isEmpty()) EcosystemCatalogEngine.CUSTOM_KERNELS
-        else EcosystemCatalogEngine.CUSTOM_KERNELS.filter {
-            it.name.lowercase(Locale.US).contains(q) ||
-                it.typeLabel.lowercase(Locale.US).contains(q) ||
-                it.summaryFa.lowercase(Locale.US).contains(q) ||
-                it.summaryEn.lowercase(Locale.US).contains(q)
-        }
-    }
-
-    val filteredAltOs = remember(q) {
-        if (q.isEmpty()) EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS
-        else EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.filter {
-            it.name.lowercase(Locale.US).contains(q) ||
-                it.categoryLabelFa.lowercase(Locale.US).contains(q) ||
-                it.categoryLabelEn.lowercase(Locale.US).contains(q) ||
-                it.summaryFa.lowercase(Locale.US).contains(q) ||
-                it.summaryEn.lowercase(Locale.US).contains(q) ||
-                it.compatibilityFa.lowercase(Locale.US).contains(q) ||
-                it.compatibilityEn.lowercase(Locale.US).contains(q)
-        }
-    }
-
-    val filteredRootMethods = remember(q) {
-        if (q.isEmpty()) EcosystemCatalogEngine.ROOT_METHODS_CATALOG
-        else EcosystemCatalogEngine.ROOT_METHODS_CATALOG.filter {
-            it.name.lowercase(Locale.US).contains(q) ||
-                it.androidRange.lowercase(Locale.US).contains(q) ||
-                it.summaryFa.lowercase(Locale.US).contains(q) ||
-                it.summaryEn.lowercase(Locale.US).contains(q)
-        }
-    }
-
-    val filteredPatches = remember(q) {
-        if (q.isEmpty()) EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES
-        else EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES.filter {
-            it.titleFa.lowercase(Locale.US).contains(q) ||
-                it.titleEn.lowercase(Locale.US).contains(q) ||
-                it.summaryFa.lowercase(Locale.US).contains(q) ||
-                it.summaryEn.lowercase(Locale.US).contains(q) ||
-                it.searchKeywords.lowercase(Locale.US).contains(q)
-        }
-    }
-
-    fun requestOpenLink(link: CatalogSearchLink) {
-        if (link.isUnofficialWeb) {
-            showUnofficialWarningDialog = link
-        } else {
-            onOpenExternalUrl(link.url)
-        }
+    val totalCount = remember {
+        EcosystemCatalogEngine.ALL_WORLD_ROMS.size +
+            EcosystemCatalogEngine.CUSTOM_KERNELS.size +
+            EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size +
+            EcosystemCatalogEngine.ROOT_METHODS_CATALOG.size +
+            EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES.size
     }
 
     Card(
@@ -155,7 +102,12 @@ fun EcosystemDiscoveryHubCard(
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .clickable { isExpanded = !isExpanded }
+                    .padding(vertical = 2.dp)
             ) {
                 Icon(
                     Icons.Default.Language,
@@ -166,9 +118,9 @@ fun EcosystemDiscoveryHubCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isFa) {
-                            "دایرةالمعارف و فایندر جهانی (رام · کرنل · کالی نت‌هانتر · سیستم‌عامل‌ها · روت · پچ)"
+                            "دایرةالمعارف و فایندر جهانی (رام · کرنل · کالی نت‌هانتر · روت · پچ)"
                         } else {
-                            "Global Finder Hub (ROMs · Kernels · NetHunter · Alt OS · Root · Patches)"
+                            "Global Finder Hub (ROMs · Kernels · NetHunter · Root · Patches)"
                         },
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -177,74 +129,232 @@ fun EcosystemDiscoveryHubCard(
                     )
                     Text(
                         text = if (isFa) {
-                            "${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} رام · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} کرنل · ${EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size} سیستم‌عامل · ${EcosystemCatalogEngine.ROOT_METHODS_CATALOG.size} روش روت · ${EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES.size} دسته پچ"
+                            "$totalCount مورد (${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} رام · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} کرنل · ${EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size} سیستم‌عامل) — برای ${if (isExpanded) "بستن" else "باز کردن"} ضربه بزنید"
                         } else {
-                            "${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} ROMs · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} Kernels · ${EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size} OSes · ${EcosystemCatalogEngine.ROOT_METHODS_CATALOG.size} Root Tools · ${EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES.size} Patch Hubs"
+                            "$totalCount entries (${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} ROMs · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} Kernels · ${EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size} OSes) — tap to ${if (isExpanded) "collapse" else "expand"}"
                         },
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
                         color = Color(0xFF7DD3FC)
                     )
                 }
+                Icon(
+                    imageVector = if (isExpanded) Icons.Default.ExpandLess else Icons.Default.ExpandMore,
+                    contentDescription = null,
+                    tint = Color(0xFF38BDF8),
+                    modifier = Modifier.size(22.dp)
+                )
             }
 
-            // Prominent Unofficial / Third-Party Web Search Warning Banner
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF78350F).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
-                    .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f), RoundedCornerShape(10.dp))
-                    .padding(9.dp)
-            ) {
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    verticalAlignment = Alignment.Top
+            if (isExpanded) {
+                val q = searchQuery.trim().lowercase(Locale.US)
+
+                val filteredRoms = remember(q, selectedTab) {
+                    if (selectedTab != EcosystemTabCategory.ALL && selectedTab != EcosystemTabCategory.CUSTOM_ROMS) emptyList()
+                    else if (q.isEmpty()) EcosystemCatalogEngine.ALL_WORLD_ROMS
+                    else EcosystemCatalogEngine.ALL_WORLD_ROMS.filter {
+                        it.name.lowercase(Locale.US).contains(q) ||
+                            it.family.lowercase(Locale.US).contains(q) ||
+                            it.summaryFa.lowercase(Locale.US).contains(q) ||
+                            it.summaryEn.lowercase(Locale.US).contains(q) ||
+                            it.tags.any { t -> t.contains(q) }
+                    }
+                }
+
+                val filteredKernels = remember(q, selectedTab) {
+                    if (selectedTab != EcosystemTabCategory.ALL && selectedTab != EcosystemTabCategory.CUSTOM_KERNELS) emptyList()
+                    else if (q.isEmpty()) EcosystemCatalogEngine.CUSTOM_KERNELS
+                    else EcosystemCatalogEngine.CUSTOM_KERNELS.filter {
+                        it.name.lowercase(Locale.US).contains(q) ||
+                            it.typeLabel.lowercase(Locale.US).contains(q) ||
+                            it.summaryFa.lowercase(Locale.US).contains(q) ||
+                            it.summaryEn.lowercase(Locale.US).contains(q)
+                    }
+                }
+
+                val filteredAltOs = remember(q, selectedTab) {
+                    if (selectedTab != EcosystemTabCategory.ALL && selectedTab != EcosystemTabCategory.ALT_OS_NETHUNTER) emptyList()
+                    else if (q.isEmpty()) EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS
+                    else EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.filter {
+                        it.name.lowercase(Locale.US).contains(q) ||
+                            it.categoryLabelFa.lowercase(Locale.US).contains(q) ||
+                            it.categoryLabelEn.lowercase(Locale.US).contains(q) ||
+                            it.summaryFa.lowercase(Locale.US).contains(q) ||
+                            it.summaryEn.lowercase(Locale.US).contains(q) ||
+                            it.compatibilityFa.lowercase(Locale.US).contains(q) ||
+                            it.compatibilityEn.lowercase(Locale.US).contains(q)
+                    }
+                }
+
+                val filteredRootMethods = remember(q, selectedTab) {
+                    if (selectedTab != EcosystemTabCategory.ALL && selectedTab != EcosystemTabCategory.ROOT_FILES) emptyList()
+                    else if (q.isEmpty()) EcosystemCatalogEngine.ROOT_METHODS_CATALOG
+                    else EcosystemCatalogEngine.ROOT_METHODS_CATALOG.filter {
+                        it.name.lowercase(Locale.US).contains(q) ||
+                            it.androidRange.lowercase(Locale.US).contains(q) ||
+                            it.summaryFa.lowercase(Locale.US).contains(q) ||
+                            it.summaryEn.lowercase(Locale.US).contains(q)
+                    }
+                }
+
+                val filteredPatches = remember(q, selectedTab) {
+                    if (selectedTab != EcosystemTabCategory.ALL && selectedTab != EcosystemTabCategory.ONLINE_PATCHES) emptyList()
+                    else if (q.isEmpty()) EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES
+                    else EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES.filter {
+                        it.titleFa.lowercase(Locale.US).contains(q) ||
+                            it.titleEn.lowercase(Locale.US).contains(q) ||
+                            it.summaryFa.lowercase(Locale.US).contains(q) ||
+                            it.summaryEn.lowercase(Locale.US).contains(q) ||
+                            it.searchKeywords.lowercase(Locale.US).contains(q)
+                    }
+                }
+
+                fun requestOpenLink(link: CatalogSearchLink) {
+                    if (link.isUnofficialWeb) {
+                        showUnofficialWarningDialog = link
+                    } else {
+                        onOpenExternalUrl(link.url)
+                    }
+                }
+
+                // Prominent Unofficial / Third-Party Web Search Warning Banner
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF78350F).copy(alpha = 0.35f), RoundedCornerShape(10.dp))
+                        .border(1.dp, Color(0xFFF59E0B).copy(alpha = 0.6f), RoundedCornerShape(10.dp))
+                        .padding(9.dp)
                 ) {
-                    Icon(
-                        Icons.Default.Warning,
-                        contentDescription = null,
-                        tint = Color(0xFFFBBF24),
-                        modifier = Modifier.size(18.dp)
-                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalAlignment = Alignment.Top
+                    ) {
+                        Icon(
+                            Icons.Default.Warning,
+                            contentDescription = null,
+                            tint = Color(0xFFFBBF24),
+                            modifier = Modifier.size(18.dp)
+                        )
+                        Text(
+                            text = if (isFa) {
+                                "هشدار منابع غیررسمی: دکمه‌های «گوگل / DuckDuckGo / XDA / SourceForge / AFH / 4PDA» برای پیدا کردن رام‌ها و کرنل‌هایی است که در سایت اصلی نیستند. پیش از فلش هر فایل از سایت‌های متفرقه، کدنام دقیق گوشی و SHA-256 را بررسی کنید."
+                            } else {
+                                "Unofficial source warning: Web-wide buttons (Google / DuckDuckGo / XDA / SourceForge / AFH / 4PDA) locate builds not hosted on official sites. Verify exact codename and SHA-256 before flashing."
+                            },
+                            fontSize = 10.sp,
+                            color = Color(0xFFFDE68A),
+                            lineHeight = 15.sp
+                        )
+                    }
+                }
+
+                // Universal Free-Text Web Search Box (URLs built lazily only on tap)
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(Color(0xFF0F172A), RoundedCornerShape(12.dp))
+                        .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp))
+                        .padding(10.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
                     Text(
                         text = if (isFa) {
-                            "هشدار منابع غیررسمی: دکمه‌های «گوگل / DuckDuckGo / XDA / SourceForge / AFH / 4PDA» برای پیدا کردن رام‌ها، کرنل‌ها و سیستم‌عامل‌هایی است که در سایت اصلی نیستند. پیش از فلش هر فایل از سایت‌های متفرقه، حتماً کدنام دقیق گوشی، چک‌سام SHA-256 و نظرات کاربران را بررسی کنید."
+                            "جستجوی آزاد در کل اینترنت برای ${activeProfile.model} (${activeProfile.codename}):"
                         } else {
-                            "Unofficial source warning: Web-wide buttons (Google / DuckDuckGo / XDA / SourceForge / AFH / 4PDA) help locate builds not hosted on official sites. Always verify your exact device codename, SHA-256 checksum, and community feedback before flashing."
+                            "Search the Entire Web for ${activeProfile.model} (${activeProfile.codename}):"
                         },
-                        fontSize = 10.sp,
-                        color = Color(0xFFFDE68A),
-                        lineHeight = 15.sp
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 11.sp,
+                        color = Color(0xFFE2E8F0)
                     )
+                    OutlinedTextField(
+                        value = customWebQuery,
+                        onValueChange = { customWebQuery = it },
+                        label = {
+                            Text(
+                                if (isFa) "هر اسم رام، کرنل، سیستم‌عامل یا پچ..."
+                                else "Any ROM, kernel, OS, or patch name...",
+                                fontSize = 10.sp,
+                                maxLines = 1
+                            )
+                        },
+                        leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        EcosystemCatalogEngine.WEB_SEARCH_PROVIDERS.forEach { provider ->
+                            CompactLinkChip(
+                                label = if (isFa) provider.labelFa else provider.labelEn,
+                                isOfficial = false,
+                                onClick = {
+                                    val kw = customWebQuery.trim().ifBlank { "custom rom OR kernel OR nethunter" }
+                                    requestOpenLink(
+                                        EcosystemCatalogEngine.buildSingleWebSearchLink(
+                                            providerId = provider.id,
+                                            deviceProfile = activeProfile,
+                                            itemKeyword = kw
+                                        )
+                                    )
+                                }
+                            )
+                        }
+                    }
                 }
-            }
 
-            // Universal Free-Text Web Search Box (catches ANY obscure ROM, kernel, OS, or patch on the internet!)
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(Color(0xFF0F172A), RoundedCornerShape(12.dp))
-                    .border(1.dp, Color(0xFF334155), RoundedCornerShape(12.dp))
-                    .padding(10.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp)
-            ) {
-                Text(
-                    text = if (isFa) {
-                        "جستجوی آزاد در کل اینترنت برای ${activeProfile.model} (${activeProfile.codename}):"
-                    } else {
-                        "Search the Entire Web for ${activeProfile.model} (${activeProfile.codename}):"
-                    },
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 11.sp,
-                    color = Color(0xFFE2E8F0)
-                )
+                // Category Filter Chips (static counts avoid filtering all 5 lists on every keystroke)
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    EcosystemTabCategory.entries.forEach { tab ->
+                        val active = selectedTab == tab
+                        val baseCount = when (tab) {
+                            EcosystemTabCategory.ALL -> totalCount
+                            EcosystemTabCategory.CUSTOM_ROMS -> EcosystemCatalogEngine.ALL_WORLD_ROMS.size
+                            EcosystemTabCategory.CUSTOM_KERNELS -> EcosystemCatalogEngine.CUSTOM_KERNELS.size
+                            EcosystemTabCategory.ALT_OS_NETHUNTER -> EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size
+                            EcosystemTabCategory.ROOT_FILES -> EcosystemCatalogEngine.ROOT_METHODS_CATALOG.size
+                            EcosystemTabCategory.ONLINE_PATCHES -> EcosystemCatalogEngine.ONLINE_PATCH_CATEGORIES.size
+                        }
+                        Box(
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(10.dp))
+                                .background(if (active) Color(0xFF0284C7) else Color(0xFF0F172A))
+                                .border(
+                                    1.dp,
+                                    if (active) Color(0xFF7DD3FC) else Color(0xFF334155),
+                                    RoundedCornerShape(10.dp)
+                                )
+                                .clickable { selectedTab = tab }
+                                .padding(horizontal = 9.dp, vertical = 6.dp)
+                        ) {
+                            Text(
+                                text = "${if (isFa) tab.labelFa else tab.labelEn} ($baseCount)",
+                                fontSize = 10.sp,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                color = if (active) Color.White else Color(0xFFCBD5E1),
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+
+                // In-catalog Filter Box
                 OutlinedTextField(
-                    value = customWebQuery,
-                    onValueChange = { customWebQuery = it },
+                    value = searchQuery,
+                    onValueChange = { searchQuery = it },
                     label = {
                         Text(
-                            if (isFa) "هر اسم رام، کرنل، سیستم‌عامل یا پچ (مثلاً Kali NetHunter, SuperSU, OrangeFox...)"
-                            else "Any ROM, kernel, OS, or patch name (e.g. NetHunter, Wild Kernel, APatch...)",
+                            if (isFa) "فیلتر سریع در لیست (lineage، kali، windows، kernel، supersu...)"
+                            else "Filter catalog (lineage, kali, windows, kernel, supersu...)",
                             fontSize = 10.sp,
                             maxLines = 1
                         )
@@ -253,158 +363,126 @@ fun EcosystemDiscoveryHubCard(
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
-                val quickLinks = remember(activeProfile, customWebQuery) {
-                    EcosystemCatalogEngine.buildWebSearchLinks(
-                        deviceProfile = activeProfile,
-                        itemKeyword = customWebQuery.trim().ifBlank { "custom rom OR kernel OR nethunter" }
-                    )
+
+                // Shared pagination budget across visible sections so at most visibleLimit cards are ever composed
+                var remainingBudget = visibleLimit
+                var totalMatched = 0
+
+                if (filteredAltOs.isNotEmpty()) {
+                    totalMatched += filteredAltOs.size
+                    val slice = filteredAltOs.take(remainingBudget.coerceAtLeast(0))
+                    if (slice.isNotEmpty()) {
+                        SectionHeading(
+                            title = if (isFa) "کالی نت‌هانتر و سیستم‌عامل‌های جایگزین / نادر (${filteredAltOs.size})" else "Kali NetHunter & Rare / Alternative Mobile OSes (${filteredAltOs.size})",
+                            accent = Color(0xFFA855F7)
+                        )
+                        slice.forEach { os ->
+                            AltOsRowCard(isFa, os, activeProfile, ::requestOpenLink)
+                        }
+                        remainingBudget -= slice.size
+                    }
                 }
-                FlowRow(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    quickLinks.forEach { link ->
-                        OutlinedButton(
-                            onClick = { requestOpenLink(link) },
-                            contentPadding = PaddingValues(horizontal = 8.dp, vertical = 3.dp),
-                            modifier = Modifier.height(29.dp)
+
+                if (filteredRootMethods.isNotEmpty()) {
+                    totalMatched += filteredRootMethods.size
+                    val slice = filteredRootMethods.take(remainingBudget.coerceAtLeast(0))
+                    if (slice.isNotEmpty()) {
+                        SectionHeading(
+                            title = if (isFa) "فایل‌ها و روش‌های روت — جدید و قدیمی (${filteredRootMethods.size})" else "Root Methods & Files — Modern & Legacy (${filteredRootMethods.size})",
+                            accent = Color(0xFF10B981)
+                        )
+                        slice.forEach { rm ->
+                            RootMethodRowCard(isFa, rm, activeProfile, ::requestOpenLink)
+                        }
+                        remainingBudget -= slice.size
+                    }
+                }
+
+                if (filteredKernels.isNotEmpty()) {
+                    totalMatched += filteredKernels.size
+                    val slice = filteredKernels.take(remainingBudget.coerceAtLeast(0))
+                    if (slice.isNotEmpty()) {
+                        SectionHeading(
+                            title = if (isFa) "کاستوم کرنل‌ها و GKI / KernelSU (${filteredKernels.size})" else "Custom Kernels & GKI / KernelSU (${filteredKernels.size})",
+                            accent = Color(0xFFF97316)
+                        )
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .background(Color(0xFF0F172A), RoundedCornerShape(9.dp))
+                                .border(1.dp, Color(0xFF334155), RoundedCornerShape(9.dp))
+                                .padding(8.dp)
                         ) {
-                            Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(11.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text(if (isFa) link.labelFa else link.labelEn, fontSize = 10.sp, maxLines = 1)
+                            Text(
+                                text = if (isFa) {
+                                    "نکته کرنل: گوشی‌های اندروید ۱۲ تا ۱۵ معمولاً از GKI (مثل 5.10/5.15/6.1/6.6) استفاده می‌کنند. گوشی‌های قدیمی‌تر نیاز به کاستوم کرنل مخصوص کدنام ${activeProfile.codename} دارند."
+                                } else {
+                                    "Kernel tip: Android 12–15 devices typically use GKI kernels (5.10/5.15/6.1/6.6). Older devices need device-specific kernels matching ${activeProfile.codename}."
+                                },
+                                fontSize = 10.sp,
+                                color = Color(0xFFFDBA74),
+                                lineHeight = 14.sp
+                            )
+                        }
+                        slice.forEach { kernel ->
+                            CustomKernelRowCard(isFa, kernel, activeProfile, ::requestOpenLink)
+                        }
+                        remainingBudget -= slice.size
+                    }
+                }
+
+                if (filteredRoms.isNotEmpty()) {
+                    totalMatched += filteredRoms.size
+                    val slice = filteredRoms.take(remainingBudget.coerceAtLeast(0))
+                    if (slice.isNotEmpty()) {
+                        SectionHeading(
+                            title = if (isFa) "تمام کاستوم رام‌های دنیا (${filteredRoms.size})" else "All Custom ROMs Worldwide (${filteredRoms.size})",
+                            accent = Color(0xFF8B5CF6)
+                        )
+                        slice.forEach { rom ->
+                            CustomRomCatalogRowCard(isFa, rom, activeProfile, ::requestOpenLink)
+                        }
+                        remainingBudget -= slice.size
+                    }
+                }
+
+                if (filteredPatches.isNotEmpty()) {
+                    totalMatched += filteredPatches.size
+                    val slice = filteredPatches.take(remainingBudget.coerceAtLeast(0))
+                    if (slice.isNotEmpty()) {
+                        SectionHeading(
+                            title = if (isFa) "فایندر پچ و ماژول از اینترنت (${filteredPatches.size})" else "Online Patch & Module Finder (${filteredPatches.size})",
+                            accent = Color(0xFF06B6D4)
+                        )
+                        slice.forEach { patch ->
+                            OnlinePatchRowCard(isFa, patch, activeProfile, ::requestOpenLink)
                         }
                     }
                 }
-            }
 
-            // Category Filter Chips
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .horizontalScroll(rememberScrollState()),
-                horizontalArrangement = Arrangement.spacedBy(6.dp)
-            ) {
-                EcosystemTabCategory.entries.forEach { tab ->
-                    val active = selectedTab == tab
-                    val count = when (tab) {
-                        EcosystemTabCategory.ALL -> filteredRoms.size + filteredKernels.size + filteredAltOs.size + filteredRootMethods.size + filteredPatches.size
-                        EcosystemTabCategory.CUSTOM_ROMS -> filteredRoms.size
-                        EcosystemTabCategory.CUSTOM_KERNELS -> filteredKernels.size
-                        EcosystemTabCategory.ALT_OS_NETHUNTER -> filteredAltOs.size
-                        EcosystemTabCategory.ROOT_FILES -> filteredRootMethods.size
-                        EcosystemTabCategory.ONLINE_PATCHES -> filteredPatches.size
-                    }
-                    Box(
-                        modifier = Modifier
-                            .clip(RoundedCornerShape(10.dp))
-                            .background(if (active) Color(0xFF0284C7) else Color(0xFF0F172A))
-                            .border(
-                                1.dp,
-                                if (active) Color(0xFF7DD3FC) else Color(0xFF334155),
-                                RoundedCornerShape(10.dp)
-                            )
-                            .clickable { selectedTab = tab }
-                            .padding(horizontal = 9.dp, vertical = 6.dp)
+                if (totalMatched == 0) {
+                    Text(
+                        text = if (isFa) "موردی با این عبارت پیدا نشد — از کادر جستجوی آزاد وب در بالا استفاده کنید." else "No local catalog match — try the web-wide search box above.",
+                        fontSize = 11.sp,
+                        color = Color(0xFF94A3B8)
+                    )
+                } else if (visibleLimit < totalMatched) {
+                    val left = totalMatched - visibleLimit
+                    val step = left.coerceAtMost(PAGE_STEP)
+                    OutlinedButton(
+                        onClick = { visibleLimit += PAGE_STEP },
+                        modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "${if (isFa) tab.labelFa else tab.labelEn} ($count)",
-                            fontSize = 10.sp,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            color = if (active) Color.White else Color(0xFFCBD5E1),
-                            maxLines = 1
+                            text = if (isFa) {
+                                "نمایش $step مورد بعدی ($visibleLimit از $totalMatched)"
+                            } else {
+                                "Show $step more ($visibleLimit of $totalMatched)"
+                            },
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
                         )
                     }
-                }
-            }
-
-            // In-catalog Filter Box
-            OutlinedTextField(
-                value = searchQuery,
-                onValueChange = { searchQuery = it },
-                label = {
-                    Text(
-                        if (isFa) "فیلتر سریع در لیست (lineage، kali، windows، kernel، supersu، apatch...)"
-                        else "Filter catalog (lineage, kali, windows, kernel, supersu, apatch...)",
-                        fontSize = 10.sp,
-                        maxLines = 1
-                    )
-                },
-                leadingIcon = { Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(16.dp)) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-
-            // 1) Kali NetHunter & Alternative / Rare Mobile OSes
-            if (selectedTab == EcosystemTabCategory.ALL || selectedTab == EcosystemTabCategory.ALT_OS_NETHUNTER) {
-                SectionHeading(
-                    title = if (isFa) "کالی نت‌هانتر و سیستم‌عامل‌های جایگزین / نادر (${filteredAltOs.size})" else "Kali NetHunter & Rare / Alternative Mobile OSes (${filteredAltOs.size})",
-                    accent = Color(0xFFA855F7)
-                )
-                filteredAltOs.forEach { os ->
-                    AltOsRowCard(isFa, os, activeProfile, ::requestOpenLink)
-                }
-            }
-
-            // 2) Root Methods & Files (Magisk, KernelSU, APatch, SuperSU Legacy, Warnings)
-            if (selectedTab == EcosystemTabCategory.ALL || selectedTab == EcosystemTabCategory.ROOT_FILES) {
-                SectionHeading(
-                    title = if (isFa) "فایل‌ها و روش‌های روت — جدید و قدیمی (${filteredRootMethods.size})" else "Root Methods & Files — Modern & Legacy (${filteredRootMethods.size})",
-                    accent = Color(0xFF10B981)
-                )
-                filteredRootMethods.forEach { rm ->
-                    RootMethodRowCard(isFa, rm, activeProfile, ::requestOpenLink)
-                }
-            }
-
-            // 3) Custom Kernels
-            if (selectedTab == EcosystemTabCategory.ALL || selectedTab == EcosystemTabCategory.CUSTOM_KERNELS) {
-                SectionHeading(
-                    title = if (isFa) "کاستوم کرنل‌ها و GKI / KernelSU (${filteredKernels.size})" else "Custom Kernels & GKI / KernelSU (${filteredKernels.size})",
-                    accent = Color(0xFFF97316)
-                )
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(Color(0xFF0F172A), RoundedCornerShape(9.dp))
-                        .border(1.dp, Color(0xFF334155), RoundedCornerShape(9.dp))
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = if (isFa) {
-                            "نکته کرنل: گوشی‌های اندروید ۱۲ تا ۱۵ معمولاً از کرنل GKI (مثل 5.10 / 5.15 / 6.1 / 6.6) استفاده می‌کنند و با فایل boot.img/AnyKernel3 سازگار با KernelSU/SUSFS روت می‌شوند. گوشی‌های قدیمی‌تر (4.9 / 4.14 / 4.19 / 5.4) نیاز به کاستوم کرنل مخصوص کدنام ${activeProfile.codename} دارند."
-                        } else {
-                            "Kernel tip: Android 12–15 devices typically use GKI kernels (5.10 / 5.15 / 6.1 / 6.6) with AnyKernel3 or KernelSU/SUSFS images. Older devices (4.9 / 4.14 / 4.19 / 5.4) need device-specific kernels matching ${activeProfile.codename}."
-                        },
-                        fontSize = 10.sp,
-                        color = Color(0xFFFDBA74),
-                        lineHeight = 14.sp
-                    )
-                }
-                filteredKernels.forEach { kernel ->
-                    CustomKernelRowCard(isFa, kernel, activeProfile, ::requestOpenLink)
-                }
-            }
-
-            // 4) All Custom ROMs Worldwide
-            if (selectedTab == EcosystemTabCategory.ALL || selectedTab == EcosystemTabCategory.CUSTOM_ROMS) {
-                SectionHeading(
-                    title = if (isFa) "تمام کاستوم رام‌های دنیا (${filteredRoms.size})" else "All Custom ROMs Worldwide (${filteredRoms.size})",
-                    accent = Color(0xFF8B5CF6)
-                )
-                filteredRoms.forEach { rom ->
-                    CustomRomCatalogRowCard(isFa, rom, activeProfile, ::requestOpenLink)
-                }
-            }
-
-            // 5) Online Patch Finder Categories
-            if (selectedTab == EcosystemTabCategory.ALL || selectedTab == EcosystemTabCategory.ONLINE_PATCHES) {
-                SectionHeading(
-                    title = if (isFa) "فایندر پچ و ماژول از اینترنت (${filteredPatches.size})" else "Online Patch & Module Finder (${filteredPatches.size})",
-                    accent = Color(0xFF06B6D4)
-                )
-                filteredPatches.forEach { patch ->
-                    OnlinePatchRowCard(isFa, patch, activeProfile, ::requestOpenLink)
                 }
             }
         }
@@ -491,21 +569,63 @@ private fun StatusTag(status: MaintenanceStatus, isFa: Boolean) {
     }
 }
 
-@OptIn(ExperimentalLayoutApi::class)
+/**
+ * Lightweight chip replacing Material3 Button/OutlinedButton inside dense catalog cards
+ * to eliminate multi-pass FlowRow layout and elevation/minTouchTarget overhead.
+ */
 @Composable
-private fun CatalogLinkRow(
+private fun CompactLinkChip(
+    label: String,
+    isOfficial: Boolean,
+    onClick: () -> Unit
+) {
+    val bg = if (isOfficial) Color(0xFF059669) else Color(0xFF1E293B)
+    val borderCol = if (isOfficial) Color(0xFF34D399).copy(alpha = 0.6f) else Color(0xFF334155)
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(8.dp))
+            .background(bg)
+            .border(0.8.dp, borderCol, RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = if (isOfficial) Icons.Default.OpenInNew else Icons.Default.Warning,
+            contentDescription = null,
+            tint = if (isOfficial) Color.White else Color(0xFFFBBF24),
+            modifier = Modifier.size(11.dp)
+        )
+        Spacer(Modifier.width(4.dp))
+        Text(
+            text = label,
+            fontSize = 9.sp,
+            fontWeight = if (isOfficial) FontWeight.Bold else FontWeight.Medium,
+            color = Color.White,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun LazyCatalogLinkRow(
     isFa: Boolean,
     officialUrl: String,
-    searchLinks: List<CatalogSearchLink>,
+    activeProfile: DeviceSpecProfile,
+    itemKeyword: String,
+    suffix: String = "",
     onRequestOpen: (CatalogSearchLink) -> Unit
 ) {
-    FlowRow(
-        modifier = Modifier.fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .horizontalScroll(rememberScrollState()),
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         if (officialUrl.isNotBlank()) {
-            Button(
+            CompactLinkChip(
+                label = if (isFa) "سایت اصلی" else "Official",
+                isOfficial = true,
                 onClick = {
                     onRequestOpen(
                         CatalogSearchLink(
@@ -515,28 +635,24 @@ private fun CatalogLinkRow(
                             isUnofficialWeb = false
                         )
                     )
-                },
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF059669)),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
-                modifier = Modifier.height(27.dp)
-            ) {
-                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(11.dp))
-                Spacer(Modifier.width(3.dp))
-                Text(if (isFa) "سایت اصلی" else "Official", fontSize = 9.sp, maxLines = 1)
-            }
-        }
-        searchLinks.take(4).forEach { link ->
-            OutlinedButton(
-                onClick = { onRequestOpen(link) },
-                contentPadding = PaddingValues(horizontal = 7.dp, vertical = 2.dp),
-                modifier = Modifier.height(27.dp)
-            ) {
-                if (link.isUnofficialWeb) {
-                    Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(10.dp))
-                    Spacer(Modifier.width(2.dp))
                 }
-                Text(if (isFa) link.labelFa else link.labelEn, fontSize = 9.sp, maxLines = 1)
-            }
+            )
+        }
+        EcosystemCatalogEngine.CARD_SEARCH_PROVIDERS.forEach { provider ->
+            CompactLinkChip(
+                label = if (isFa) provider.labelFa else provider.labelEn,
+                isOfficial = false,
+                onClick = {
+                    onRequestOpen(
+                        EcosystemCatalogEngine.buildSingleWebSearchLink(
+                            providerId = provider.id,
+                            deviceProfile = activeProfile,
+                            itemKeyword = itemKeyword,
+                            suffix = suffix
+                        )
+                    )
+                }
+            )
         }
     }
 }
@@ -548,9 +664,6 @@ private fun CustomRomCatalogRowCard(
     activeProfile: DeviceSpecProfile,
     onRequestOpen: (CatalogSearchLink) -> Unit
 ) {
-    val links = remember(activeProfile, item.id) {
-        EcosystemCatalogEngine.buildWebSearchLinks(activeProfile, item.searchKeyword, "ROM")
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -565,7 +678,7 @@ private fun CustomRomCatalogRowCard(
             }
             Text(item.family, fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = Color(0xFF93C5FD))
             Text(if (isFa) item.summaryFa else item.summaryEn, fontSize = 10.sp, color = Color(0xFFCBD5E1), lineHeight = 14.sp)
-            CatalogLinkRow(isFa, item.officialUrl, links, onRequestOpen)
+            LazyCatalogLinkRow(isFa, item.officialUrl, activeProfile, item.searchKeyword, "ROM", onRequestOpen)
         }
     }
 }
@@ -577,9 +690,6 @@ private fun CustomKernelRowCard(
     activeProfile: DeviceSpecProfile,
     onRequestOpen: (CatalogSearchLink) -> Unit
 ) {
-    val links = remember(activeProfile, item.id) {
-        EcosystemCatalogEngine.buildWebSearchLinks(activeProfile, item.searchKeyword)
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -599,7 +709,7 @@ private fun CustomKernelRowCard(
                 color = Color(0xFFFDBA74)
             )
             Text(if (isFa) item.summaryFa else item.summaryEn, fontSize = 10.sp, color = Color(0xFFCBD5E1), lineHeight = 14.sp)
-            CatalogLinkRow(isFa, item.officialUrl, links, onRequestOpen)
+            LazyCatalogLinkRow(isFa, item.officialUrl, activeProfile, item.searchKeyword, "", onRequestOpen)
         }
     }
 }
@@ -611,9 +721,6 @@ private fun AltOsRowCard(
     activeProfile: DeviceSpecProfile,
     onRequestOpen: (CatalogSearchLink) -> Unit
 ) {
-    val links = remember(activeProfile, item.id) {
-        EcosystemCatalogEngine.buildWebSearchLinks(activeProfile, item.searchKeyword)
-    }
     val borderColor = if (item.isFeatured) Color(0xFFA855F7).copy(alpha = 0.7f) else Color(0xFF334155)
     Box(
         modifier = Modifier
@@ -635,7 +742,7 @@ private fun AltOsRowCard(
                 color = Color(0xFF93C5FD),
                 lineHeight = 13.sp
             )
-            CatalogLinkRow(isFa, item.officialUrl, links, onRequestOpen)
+            LazyCatalogLinkRow(isFa, item.officialUrl, activeProfile, item.searchKeyword, "", onRequestOpen)
         }
     }
 }
@@ -647,13 +754,6 @@ private fun RootMethodRowCard(
     activeProfile: DeviceSpecProfile,
     onRequestOpen: (CatalogSearchLink) -> Unit
 ) {
-    val links = remember(activeProfile, item.id) {
-        if (item.hasDownloadableLink) {
-            EcosystemCatalogEngine.buildWebSearchLinks(activeProfile, item.searchKeyword)
-        } else {
-            emptyList()
-        }
-    }
     val borderCol = when (item.status) {
         MaintenanceStatus.AVOID_WARNING -> Color(0xFFEF4444).copy(alpha = 0.65f)
         MaintenanceStatus.LEGACY -> Color(0xFFF59E0B).copy(alpha = 0.55f)
@@ -695,7 +795,7 @@ private fun RootMethodRowCard(
                 }
             }
             if (item.hasDownloadableLink) {
-                CatalogLinkRow(isFa, item.officialUrl, links, onRequestOpen)
+                LazyCatalogLinkRow(isFa, item.officialUrl, activeProfile, item.searchKeyword, "", onRequestOpen)
             }
         }
     }
@@ -709,9 +809,6 @@ private fun OnlinePatchRowCard(
     onRequestOpen: (CatalogSearchLink) -> Unit
 ) {
     val accent = Color(item.colorHex)
-    val links = remember(activeProfile, item.id) {
-        EcosystemCatalogEngine.buildWebSearchLinks(activeProfile, item.searchKeywords)
-    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -725,7 +822,7 @@ private fun OnlinePatchRowCard(
                 Text(if (isFa) item.titleFa else item.titleEn, fontWeight = FontWeight.Bold, fontSize = 11.sp, color = Color.White, modifier = Modifier.weight(1f))
             }
             Text(if (isFa) item.summaryFa else item.summaryEn, fontSize = 10.sp, color = Color(0xFFCBD5E1), lineHeight = 14.sp)
-            CatalogLinkRow(isFa, item.officialUrl, links, onRequestOpen)
+            LazyCatalogLinkRow(isFa, item.officialUrl, activeProfile, item.searchKeywords, "", onRequestOpen)
         }
     }
 }
@@ -746,7 +843,7 @@ fun QuickOnlinePatchAndRootSection(isFa: Boolean) {
             if (url.startsWith("https://")) {
                 runCatching { uriHandler.openUri(url) }
             }
-        }
+        },
+        initiallyExpanded = false
     )
 }
-

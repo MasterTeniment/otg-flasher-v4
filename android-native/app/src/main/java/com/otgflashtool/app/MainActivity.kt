@@ -111,6 +111,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -7863,32 +7864,16 @@ class MainActivity : ComponentActivity() {
     @Composable
     private fun KeepAliveTabHost(
         selectedKey: Int,
-        keys: List<Int>,
+        @Suppress("UNUSED_PARAMETER") keys: List<Int>,
         modifier: Modifier = Modifier,
         content: @Composable (Int) -> Unit
     ) {
-        val visited = remember { mutableStateMapOf<Int, Boolean>() }
-        visited[selectedKey] = true
-        val activeOrder = keys.filter { visited[it] == true }
-
-        Layout(
-            modifier = modifier,
-            content = {
-                activeOrder.forEach { tabKey ->
-                    key(tabKey) {
-                        Box(modifier = Modifier.fillMaxSize()) {
-                            content(tabKey)
-                        }
-                    }
+        val stateHolder = rememberSaveableStateHolder()
+        Box(modifier = modifier) {
+            stateHolder.SaveableStateProvider(selectedKey) {
+                key(selectedKey) {
+                    content(selectedKey)
                 }
-            }
-        ) { measurables, constraints ->
-            val activeIdx = activeOrder.indexOf(selectedKey)
-            val activePlaceable = if (activeIdx in measurables.indices) {
-                measurables[activeIdx].measure(constraints)
-            } else null
-            layout(constraints.maxWidth, constraints.maxHeight) {
-                activePlaceable?.placeRelative(0, 0)
             }
         }
     }

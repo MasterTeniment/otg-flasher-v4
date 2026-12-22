@@ -18,6 +18,8 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -52,6 +54,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -583,6 +586,7 @@ fun PatchFileFinderCard(
 ) {
     var selectedCategory by remember { mutableStateOf(PatchCategory.ALL) }
     var searchQuery by remember { mutableStateOf("") }
+    var patchVisibleLimit by remember(selectedCategory, searchQuery, discoveredFiles) { mutableIntStateOf(15) }
 
     val countsByCat = remember(discoveredFiles) {
         buildMap {
@@ -751,7 +755,7 @@ fun PatchFileFinderCard(
                     )
                 } else {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        filtered.take(80).forEach { item ->
+                        filtered.take(patchVisibleLimit).forEach { item ->
                             val accent = Color(item.category.colorHex)
                             Box(
                                 modifier = Modifier
@@ -861,12 +865,22 @@ fun PatchFileFinderCard(
                                 }
                             }
                         }
-                        if (filtered.size > 80) {
-                            Text(
-                                text = if (isFa) "نمایش ۸۰ فایل اول از ${filtered.size} مورد — از کادر جستجو برای محدود کردن استفاده کنید." else "Showing first 80 of ${filtered.size} items — refine with search.",
-                                fontSize = 10.sp,
-                                color = Color(0xFF94A3B8)
-                            )
+                        if (filtered.size > patchVisibleLimit) {
+                            val left = filtered.size - patchVisibleLimit
+                            val step = left.coerceAtMost(20)
+                            OutlinedButton(
+                                onClick = { patchVisibleLimit += 20 },
+                                modifier = Modifier.fillMaxWidth()
+                            ) {
+                                Text(
+                                    text = if (isFa) {
+                                        "نمایش $step فایل بعدی ($patchVisibleLimit از ${filtered.size})"
+                                    } else {
+                                        "Show $step more ($patchVisibleLimit of ${filtered.size})"
+                                    },
+                                    fontSize = 11.sp
+                                )
+                            }
                         }
                     }
                 }
@@ -1107,13 +1121,13 @@ fun BuildPropManagerCard(
                     )
                 }
             } else {
-                Column(
+                LazyColumn(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 320.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
-                    filtered.take(80).forEach { item ->
+                    itemsIndexed(items = filtered, key = { idx, item -> "${item.key}#$idx" }) { _, item ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
@@ -1161,13 +1175,6 @@ fun BuildPropManagerCard(
                                 Icon(Icons.Default.Edit, contentDescription = null, tint = Color(0xFFFBBF24), modifier = Modifier.size(14.dp))
                             }
                         }
-                    }
-                    if (filtered.size > 80) {
-                        Text(
-                            text = if (isFa) "نمایش ۸۰ مورد اول از ${filtered.size} — برای یافتن کلید دقیق جستجو کنید." else "Showing first 80 of ${filtered.size} — use search to filter.",
-                            fontSize = 10.sp,
-                            color = Color(0xFF94A3B8)
-                        )
                     }
                 }
             }

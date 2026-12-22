@@ -108,6 +108,44 @@ object EcosystemCatalogEngine {
         return parts.joinToString(" ").ifBlank { profile.codename.ifBlank { "android" } }
     }
 
+    data class SearchProviderSpec(
+        val id: String,
+        val labelFa: String,
+        val labelEn: String
+    )
+
+    val WEB_SEARCH_PROVIDERS: List<SearchProviderSpec> = listOf(
+        SearchProviderSpec("xda", "جستجوی XDA", "XDA Forums"),
+        SearchProviderSpec("google", "گوگل (وب)", "Google (Web)"),
+        SearchProviderSpec("ddg", "DuckDuckGo", "DuckDuckGo"),
+        SearchProviderSpec("github", "GitHub", "GitHub"),
+        SearchProviderSpec("sf", "SourceForge", "SourceForge"),
+        SearchProviderSpec("afh", "AFH", "AFH"),
+        SearchProviderSpec("4pda", "4PDA", "4PDA")
+    )
+
+    val CARD_SEARCH_PROVIDERS: List<SearchProviderSpec> = WEB_SEARCH_PROVIDERS.take(4)
+
+    fun buildSingleWebSearchLink(
+        providerId: String,
+        deviceProfile: DeviceSpecProfile,
+        itemKeyword: String,
+        suffix: String = ""
+    ): CatalogSearchLink {
+        val dev = buildDeviceQueryLabel(deviceProfile)
+        val fullQuery = "$dev $itemKeyword $suffix".trim()
+        val codeOnly = "${deviceProfile.codename.ifBlank { deviceProfile.modelFallback() }} $itemKeyword $suffix".trim()
+        return when (providerId) {
+            "xda" -> CatalogSearchLink("جستجوی XDA", "XDA Forums", "https://xdaforums.com/search/?q=${enc(fullQuery)}", true)
+            "google" -> CatalogSearchLink("گوگل (تمام وب)", "Google (Web)", "https://www.google.com/search?q=${enc("$fullQuery download")}", true)
+            "ddg" -> CatalogSearchLink("DuckDuckGo", "DuckDuckGo", "https://duckduckgo.com/?q=${enc("$fullQuery download")}", true)
+            "github" -> CatalogSearchLink("GitHub", "GitHub", "https://github.com/search?q=${enc(codeOnly)}&type=repositories", true)
+            "sf" -> CatalogSearchLink("SourceForge", "SourceForge", "https://sourceforge.net/directory/?q=${enc(codeOnly)}", true)
+            "afh" -> CatalogSearchLink("AndroidFileHost", "AFH", "https://www.google.com/search?q=${enc("site:androidfilehost.com $codeOnly")}", true)
+            else -> CatalogSearchLink("انجمن 4PDA", "4PDA", "https://www.google.com/search?q=${enc("site:4pda.to $fullQuery")}", true)
+        }
+    }
+
     /**
      * Generates Official + Community + Unofficial Web-Wide search links for any ROM, Kernel, OS, or Patch.
      * Any link with isUnofficialWeb = true must trigger a visible warning notice in the UI.
@@ -116,54 +154,8 @@ object EcosystemCatalogEngine {
         deviceProfile: DeviceSpecProfile,
         itemKeyword: String,
         suffix: String = ""
-    ): List<CatalogSearchLink> {
-        val dev = buildDeviceQueryLabel(deviceProfile)
-        val fullQuery = "$dev $itemKeyword $suffix".trim()
-        val codeOnly = "${deviceProfile.codename.ifBlank { deviceProfile.modelFallback() }} $itemKeyword $suffix".trim()
-        return listOf(
-            CatalogSearchLink(
-                labelFa = "جستجوی XDA",
-                labelEn = "XDA Forums",
-                url = "https://xdaforums.com/search/?q=${enc(fullQuery)}",
-                isUnofficialWeb = true
-            ),
-            CatalogSearchLink(
-                labelFa = "گوگل (تمام وب)",
-                labelEn = "Google (Web)",
-                url = "https://www.google.com/search?q=${enc("$fullQuery download")}",
-                isUnofficialWeb = true
-            ),
-            CatalogSearchLink(
-                labelFa = "DuckDuckGo",
-                labelEn = "DuckDuckGo",
-                url = "https://duckduckgo.com/?q=${enc("$fullQuery download")}",
-                isUnofficialWeb = true
-            ),
-            CatalogSearchLink(
-                labelFa = "GitHub",
-                labelEn = "GitHub",
-                url = "https://github.com/search?q=${enc(codeOnly)}&type=repositories",
-                isUnofficialWeb = true
-            ),
-            CatalogSearchLink(
-                labelFa = "SourceForge",
-                labelEn = "SourceForge",
-                url = "https://sourceforge.net/directory/?q=${enc(codeOnly)}",
-                isUnofficialWeb = true
-            ),
-            CatalogSearchLink(
-                labelFa = "AndroidFileHost",
-                labelEn = "AFH",
-                url = "https://www.google.com/search?q=${enc("site:androidfilehost.com $codeOnly")}",
-                isUnofficialWeb = true
-            ),
-            CatalogSearchLink(
-                labelFa = "انجمن 4PDA",
-                labelEn = "4PDA",
-                url = "https://www.google.com/search?q=${enc("site:4pda.to $fullQuery")}",
-                isUnofficialWeb = true
-            )
-        )
+    ): List<CatalogSearchLink> = WEB_SEARCH_PROVIDERS.map { p ->
+        buildSingleWebSearchLink(p.id, deviceProfile, itemKeyword, suffix)
     }
 
     private fun DeviceSpecProfile.modelFallback(): String = model.ifBlank { "android" }
