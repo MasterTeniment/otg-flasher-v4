@@ -1,14 +1,6 @@
 <div align="center">
 
 # OTG FlashTool — Mobile-to-Mobile USB Firmware Flasher 📱⚡
-### اپلیکیشن نیتیو فلش موبایل به موبایل با کابل OTG (بدون کامپیوتر)
-
-<p>
-  <a href="#english"><img src="https://img.shields.io/badge/🇺🇸%20English-Read%20in%20English-2563EB?style=for-the-badge" alt="English"></a>
-  <a href="#persian"><img src="https://img.shields.io/badge/🇮🇷%20Persian-Read%20in%20Farsi-10B981?style=for-the-badge" alt="Persian"></a>
-</p>
-
-**[🇺🇸 English Guide](#english) &nbsp;&nbsp;|&nbsp;&nbsp; [🇮🇷 راهنمای فارسی](#persian)**
 
 <br/>
 
@@ -21,13 +13,9 @@
 
 ---
 
-<a id="english"></a>
-
-## 🇺🇸 English
-
 **OTG FlashTool** (`com.otgflashtool.app`) is an independent, open-source native Android utility built with **Kotlin** and **Jetpack Compose** that lets you flash firmware packages, inspect PIT partition tables, and execute **ADB / Fastboot** commands on a second Android device directly over a **USB OTG cable** — eliminating the need for a PC.
 
-> **Note:** This is the actively maintained repository (current version **v4.3.7**). The older [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) repository is no longer updated.
+> **Note:** This is the actively maintained repository (current version **v4.4.0**). The older [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) repository is no longer updated.
 
 ### ✨ Features
 * **PC-Free Flashing:** Flash firmware directly from one Android device to another via USB OTG.
@@ -72,65 +60,9 @@
 
 ---
 
-<a id="persian"></a>
-
-<div dir="rtl">
-
-## 🇮🇷 فارسی
-
-**فلش‌تول OTG** (`com.otgflashtool.app`) یک ابزار نیتیو و متن‌باز (Open-Source) برای اندروید (ساخته‌شده با **Kotlin** و **Jetpack Compose**) است که به شما امکان می‌دهد فایل‌های رام را مستقیماً از یک گوشی اندرویدی دیگر با کابل **USB OTG** فلش بزنید، جدول پارتیشن `PIT` را بخوانید و دستورات **ADB** و **Fastboot** را اجرا کنید — بدون اینکه نیازی به کامپیوتر یا لپ‌تاپ داشته باشید.
-
-> **توجه:** این مخزن، مخزن اصلی و فعال پروژه است (نسخه فعلی **v4.3.7**). مخزن قدیمی [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) دیگر به‌روزرسانی نمی‌شود.
-
-### ✨ ویژگی‌ها و امکانات
-* **فلش بدون نیاز به کامپیوتر:** انتقال و فلش مستقیم رام از موبایل به موبایل از طریق پورت USB OTG.
-* **فلش بدون نیاز به روت:** فلش رام، ADB/Fastboot، تغییر CSC گوشی دوم با OTG، مشاهده `build.prop` و اسکن پوشه در فایندر پچ بدون نیاز به روت و با رابط‌های رسمی اندروید (`UsbManager` و SAF) کار می‌کنند. ابزارهای پیشرفته داخل تب **روت** نیازمند دسترسی `su` یا Shizuku Root (`uid=0`) هستند.
-* **پشتیبانی از رام‌های ۴ فایله (Download Mode v2 و v3):** دارای ۴ اسلات مجزای **BL**، **AP**، **CP** و **CSC / HOME_CSC** با پشتیبانی از `.tar`، `.tar.md5`، `.lz4`، `.img` و `.bin` به همراه خواندن خودکار **PIT**.
-* **ابزار کامل ADB و Fastboot:** انتقال تک‌کلیکی به Download Mode، Fastboot و Recovery، اجرای دستورات ADB Shell و فلش مستقیم پارتیشن‌های `.img` در Fastboot.
-* **تغییر CSC سامسونگ، فایندر پچ و مدیریت `build.prop`:** تغییر CSC بدون روت برای گوشی دوم (از طریق OTG / ADB / Shizuku / AT Modem)، به‌همراه ابزارهای داخل تب **روت** شامل تغییر CSC همین گوشی (با بکاپ خودکار EFS و `resetprop`)، **فایندر دسته‌بندی‌شده فایل‌های پچ** (اسکن پوشه با SAF + اسکن عمیق روت) و **ویرایشگر `build.prop`** (خواندن و خروجی بدون روت؛ `resetprop`، ماژول systemless و ویرایش مستقیم با روت).
-* **پشتیبانی از شیائومی / ردمی / پوکو و مدیاتک:** پشتیبانی از پروتکل‌های Xiaomi/Redmi/POCO و دستور جایگزین آنلاک بوت‌لودر **LK قدیمی مدیاتک** در Fastboot.
-* **رجیستری داینامیک درایور USB و به‌روزرسانی هسته:** قوانین قابل‌به‌روزرسانی برای تشخیص دستگاه و تعریف‌های JSON (`driver-cores.json`) برای تشخیص بهتر و جایگزینی پروتکل.
-* **انتخاب ایمن فایل‌ها (SAF):** استفاده از فایل‌پیکر استاندارد اندروید (`ACTION_OPEN_DOCUMENT` / `ACTION_OPEN_DOCUMENT_TREE`) بدون درخواست دسترسی حساس به کل حافظه.
-* **محافظت در پس‌زمینه (Foreground Service):** دارای سرویس `dataSync` با نوتیفیکیشن زنده پیشرفت و `WakeLock` برای جلوگیری از قطع شدن وسط فلش.
-* **چندزبانه واقعی (۱۴ زبان):** انتخاب زبان در اولین اجرا و امکان تغییر آنی جهت `RTL` / `LTR` در تنظیمات (فارسی، انگلیسی، عربی، ترکی، چینی، روسی، اسپانیایی، فرانسوی، آلمانی، پرتغالی، هندی، اندونزیایی، ژاپنی و کره‌ای).
-
-### 📋 پیش‌نیازها
-1. **گوشی مبدا (Host):** یک گوشی یا تبلت اندرویدی (**اندروید ۵.۰ به بالا**) با پشتیبانی از **USB OTG** و شارژ حداقل **۴۰ تا ۵۰ درصد**.
-2. **گوشی مقصد (Target):** گوشی دوم در حالت **Download Mode**، **Fastboot** یا با **USB Debugging** روشن (برای ADB).
-3. **کابل رابط:** تبدیل **OTG** سالم و باکیفیت + کابل دیتای شارژر استاندارد (یا کابل Type-C به Type-C).
-4. **فایل رام:** فایل‌های رام معتبر و سازگار با مدل گوشی مقصد روی حافظه گوشی مبدا (این برنامه هیچ فایل رامی را میزبانی نمی‌کند).
-
-### 🔌 جهت صحیح اتصال کابل OTG (بسیار مهم)
-* **گوشی مبدا** (گوشی که فایل رام داخل آن است و عملیات فلش را انجام می‌دهد): سر **تبدیل OTG** باید به این گوشی وصل شود.
-* **گوشی مقصد** (گوشی که فایل رویش نصب می‌شود): سر **کابل شارژر عادی** باید به این گوشی وصل شود.
-
-> **توصیه:** ترجیحاً قبل از شروع، گزینه‌های **Developer Options** و **USB Debugging** را در تنظیمات گوشی مقصد فعال کنید (برای ADB ضروری و برای Download Mode توصیه‌شده است). آموزش گام‌به‌گام فعال‌سازی آن در تب **راهنما**ی خود برنامه قرار دارد.
-
-### 🚀 راهنمای استفاده
-1. آخرین نسخه فایل نصبی (APK) را از بخش **[Releases](https://github.com/MasterTeniment/otg-flasher-v4/releases)** دانلود کرده و روی **گوشی مبدا** نصب کنید.
-2. **گوشی مقصد** را خاموش کرده و وارد حالت **Download Mode** شوید (در صفحه هشدار، یک‌بار ولوم بالا را بزنید تا عبارت `Downloading...` نمایش داده شود).
-3. دو گوشی را مطابق جهت بالا با کابل OTG به هم وصل کنید، دکمه **اسکن و اتصال** را بزنید و مجوز USB را تایید نمایید.
-4. فایل‌های رام خود را در اسلات‌های مربوطه (**BL**، **AP**، **CP**، **CSC / HOME_CSC**) انتخاب کنید.
-5. پس از تایید اتصال و خوانده شدن جدول PIT، دکمه **شروع فلش** را لمس کنید.
-6. تا نمایش پیام `PASS!` و ریستارت خودکار گوشی مقصد، به هیچ عنوان کابل را جدا نکنید.
-
-### 🛠️ ساخت از سورس
-    git clone https://github.com/MasterTeniment/otg-flasher-v4.git
-    cd otg-flasher-v4/android-native
-    gradle assembleDebug
-
-### ⚠️ سلب مسئولیت و نکات ایمنی
-* **مسئولیت استفاده از این نرم‌افزار کاملاً بر عهده کاربر است.** عملیات فلش رام همواره با ریسک‌هایی مانند از دست رفتن اطلاعات، بریک شدن دستگاه (Brick) یا ابطال گارانتی همراه است.
-* پیش از شروع کار، از شارژ کافی گوشی مبدا (حداقل ۴۰ تا ۵۰ درصد) و سالم بودن کابل رابط مطمئن شوید.
-* *این پروژه یک ابزار مستقل و متن‌باز است و هیچ‌گونه وابستگی یا ارتباط رسمی با هیچ شرکت سازنده موبایلی ندارد.*
-
-</div>
-
----
-
 <div align="center">
 
-### 🌐 Connect with Teniment · ارتباط با ما
+### 🌐 Connect with Teniment
 
 [![YouTube](https://img.shields.io/badge/YouTube-@teniment-FF0000?style=for-the-badge&logo=youtube&logoColor=white)](https://youtube.com/@teniment?si=7e8G_RFO-C4ffA--)
 [![Telegram](https://img.shields.io/badge/Telegram-@TenimentApps-26A5E4?style=for-the-badge&logo=telegram&logoColor=white)](https://t.me/TenimentApps)
