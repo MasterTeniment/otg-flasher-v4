@@ -1,0 +1,7 @@
+v4.3.8 (Build 57)
+- New exact Eye of Horus launcher icon (adaptive, round, monochrome, legacy mipmaps, transparent notification icon, and 512x512 Fastlane icon).
+- Massive Global Finder Hub: 53 Custom ROMs worldwide (LineageOS, crDroid, Evolution X, PixelOS, RisingOS, DerpFest, Project Matrixx, Infinity X, AOSPA, GrapheneOS, CalyxOS, /e/OS, UN1CA, Treble GSI & more).
+- Custom Kernel Finder: 20 kernel families & GKI / AnyKernel3 / KernelSU / SUSFS lookup.
+- Kali NetHunter (Full, Lite, Rootless & NetHunter Pro) + 21 alternative/rare mobile OSes (Ubuntu Touch, postmarketOS, Droidian, Mobian, Sailfish OS, Windows on ARM / Renegade Project, Replicant, Maemo Leste, mobile-nixos, AsteroidOS & more).
+- Online Root & Patch Finder: Magisk, Kitsune Mask, KernelSU, KernelSU Next / SukiSU Ultra, APatch, legacy SuperSU (Android 2.3-8.0 with discontinuation & fake-site warnings), CF-Auto-Root, LineageOS SU Addon, and informational legacy one-click tool warnings.
+- Web-wide unofficial search (Google, DuckDuckGo, XDA, GitHub, SourceForge, AFH, 4PDA) with prominent warning banners and confirmation dialogs.

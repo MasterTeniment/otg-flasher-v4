@@ -1,0 +1,7 @@
+نسخه ۴.۳.۸ (بیلد ۵۷)
+- آیکون جدید و دقیق چشم هوروس (آیکون تطبیقی Android، گرد، تک‌رنگ، mipmapهای قدیمی، نوتیفیکیشن شفاف و آیکون ۵۱۲×۵۱۲).
+- دایرةالمعارف و فایندر جهانی: ۵۳ کاستوم رام از سراسر دنیا (LineageOS، crDroid، Evolution X، PixelOS، RisingOS، DerpFest، Project Matrixx، Infinity X، AOSPA، GrapheneOS، CalyxOS، /e/OS، UN1CA، Treble GSI و ده‌ها مورد دیگر).
+- بخش کاستوم کرنل‌ها: ۲۰ خانواده کرنل شامل GKI، AnyKernel3، Wild Kernels، KernelSU/SUSFS و NetHunter.
+- کالی نت‌هانتر (Full، Lite، Rootless و NetHunter Pro) و ۲۱ سیستم‌عامل جایگزین و نادر (Ubuntu Touch، postmarketOS، Droidian، Mobian، Sailfish OS، Windows on ARM، Replicant، Maemo Leste، NixOS Mobile، AsteroidOS و...).
+- فایندر آنلاین پچ و فایل‌های روت: Magisk، Kitsune Mask، KernelSU، KernelSU Next/SukiSU Ultra، APatch، SuperSU قدیمی (اندروید ۲.۳ تا ۸ با توضیح کامل و هشدار توقف توسعه/سایت‌های جعلی)، CF-Auto-Root و هشدار امنیتی درباره ابزارهای قدیمی یک‌کلیک.
+- جستجوی آزاد در کل اینترنت (گوگل، DuckDuckGo، XDA، GitHub، SourceForge، AndroidFileHost و 4PDA) برای فایل‌های خارج از سایت اصلی همراه با بنر و پنجره هشدار امنیتی.

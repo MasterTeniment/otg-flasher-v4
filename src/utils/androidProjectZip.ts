@@ -14,6 +14,7 @@ import deviceFilterXml from '@/android-native/app/src/main/res/xml/device_filter
 import stringsXml from '@/android-native/app/src/main/res/values/strings.xml?raw';
 import themesXml from '@/android-native/app/src/main/res/values/themes.xml?raw';
 import icLauncherXml from '@/android-native/app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml?raw';
+import icLauncherRoundXml from '@/android-native/app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml?raw';
 import icAppLauncherXml from '@/android-native/app/src/main/res/drawable/ic_app_launcher.xml?raw';
 import icLauncherBgXml from '@/android-native/app/src/main/res/drawable/ic_launcher_background.xml?raw';
 import icLauncherFgXml from '@/android-native/app/src/main/res/drawable/ic_launcher_foreground.xml?raw';
@@ -52,8 +53,10 @@ import stockRestoreAndPatchEngineKt from '@/android-native/app/src/main/java/com
 import samsungCscEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/SamsungCscEngine.kt?raw';
 import patchFinderEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/PatchFinderEngine.kt?raw';
 import buildPropEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/BuildPropEngine.kt?raw';
+import ecosystemCatalogEngineKt from '@/android-native/app/src/main/java/com/otgflashtool/app/tools/EcosystemCatalogEngine.kt?raw';
 import rootAndToolkitTabKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt?raw';
 import rootPowerToolsUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt?raw';
+import ecosystemHubUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/EcosystemHubUi.kt?raw';
 import terminalEmulatorUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt?raw';
 import hybridRecoveryUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt?raw';
 import proToolkitUiKt from '@/android-native/app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt?raw';
@@ -114,6 +117,7 @@ import fastlaneEnChangelog53 from '@/android-native/fastlane/metadata/android/en
 import fastlaneEnChangelog54 from '@/android-native/fastlane/metadata/android/en-US/changelogs/54.txt?raw';
 import fastlaneEnChangelog55 from '@/android-native/fastlane/metadata/android/en-US/changelogs/55.txt?raw';
 import fastlaneEnChangelog56 from '@/android-native/fastlane/metadata/android/en-US/changelogs/56.txt?raw';
+import fastlaneEnChangelog57 from '@/android-native/fastlane/metadata/android/en-US/changelogs/57.txt?raw';
 import fastlaneFaTitle from '@/android-native/fastlane/metadata/android/fa-IR/title.txt?raw';
 import fastlaneFaShort from '@/android-native/fastlane/metadata/android/fa-IR/short_description.txt?raw';
 import fastlaneFaFull from '@/android-native/fastlane/metadata/android/fa-IR/full_description.txt?raw';
@@ -164,6 +168,7 @@ import fastlaneFaChangelog53 from '@/android-native/fastlane/metadata/android/fa
 import fastlaneFaChangelog54 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/54.txt?raw';
 import fastlaneFaChangelog55 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/55.txt?raw';
 import fastlaneFaChangelog56 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/56.txt?raw';
+import fastlaneFaChangelog57 from '@/android-native/fastlane/metadata/android/fa-IR/changelogs/57.txt?raw';
 
 const LICENSE_MIT_TEXT = `MIT License
 
@@ -235,6 +240,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/res/values/strings.xml', content: stringsXml },
   { path: 'app/src/main/res/values/themes.xml', content: themesXml },
   { path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher.xml', content: icLauncherXml },
+  { path: 'app/src/main/res/mipmap-anydpi-v26/ic_launcher_round.xml', content: icLauncherRoundXml },
   { path: 'app/src/main/res/drawable/ic_app_launcher.xml', content: icAppLauncherXml },
   { path: 'app/src/main/res/drawable/ic_launcher_background.xml', content: icLauncherBgXml },
   { path: 'app/src/main/res/drawable/ic_launcher_foreground.xml', content: icLauncherFgXml },
@@ -273,8 +279,10 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'app/src/main/java/com/otgflashtool/app/tools/SamsungCscEngine.kt', content: samsungCscEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/PatchFinderEngine.kt', content: patchFinderEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/tools/BuildPropEngine.kt', content: buildPropEngineKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/tools/EcosystemCatalogEngine.kt', content: ecosystemCatalogEngineKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/RootAndToolkitTab.kt', content: rootAndToolkitTabKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/RootPowerToolsUi.kt', content: rootPowerToolsUiKt },
+  { path: 'app/src/main/java/com/otgflashtool/app/ui/EcosystemHubUi.kt', content: ecosystemHubUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/TerminalEmulatorUi.kt', content: terminalEmulatorUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/HybridRecoveryUi.kt', content: hybridRecoveryUiKt },
   { path: 'app/src/main/java/com/otgflashtool/app/ui/ProToolkitUi.kt', content: proToolkitUiKt },
@@ -335,6 +343,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/en-US/changelogs/54.txt', content: fastlaneEnChangelog54 },
   { path: 'fastlane/metadata/android/en-US/changelogs/55.txt', content: fastlaneEnChangelog55 },
   { path: 'fastlane/metadata/android/en-US/changelogs/56.txt', content: fastlaneEnChangelog56 },
+  { path: 'fastlane/metadata/android/en-US/changelogs/57.txt', content: fastlaneEnChangelog57 },
   { path: 'fastlane/metadata/android/fa-IR/title.txt', content: fastlaneFaTitle },
   { path: 'fastlane/metadata/android/fa-IR/short_description.txt', content: fastlaneFaShort },
   { path: 'fastlane/metadata/android/fa-IR/full_description.txt', content: fastlaneFaFull },
@@ -385,6 +394,7 @@ export const ANDROID_NATIVE_FILES: ZipEntrySpec[] = [
   { path: 'fastlane/metadata/android/fa-IR/changelogs/54.txt', content: fastlaneFaChangelog54 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/55.txt', content: fastlaneFaChangelog55 },
   { path: 'fastlane/metadata/android/fa-IR/changelogs/56.txt', content: fastlaneFaChangelog56 },
+  { path: 'fastlane/metadata/android/fa-IR/changelogs/57.txt', content: fastlaneFaChangelog57 },
 ];
 
 const CRC32_TABLE = (() => {

@@ -850,6 +850,7 @@ fun RootAndToolkitTab(
                         onRemoveSystemlessModule = onRemoveBuildPropModule,
                         onCopyPropLine = onCopyBuildPropLine
                     )
+                    QuickOnlinePatchAndRootSection(isFa = isFa)
                 }
 
                 else -> Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -2103,6 +2104,13 @@ fun RecoveryAndRomFinderSection(
             }
         }
     }
+
+    // Card 3: Global Finder Hub (48+ Custom ROMs, 20+ Custom Kernels, Kali NetHunter & Rare OSes, Root Files incl. SuperSU, Online Patch Finder & Unofficial Web Search)
+    EcosystemDiscoveryHubCard(
+        isFa = isFa,
+        activeProfile = activeProfile,
+        onOpenExternalUrl = onOpenExternalUrl
+    )
 }
 
 @Composable
