@@ -53,6 +53,7 @@ import androidx.compose.ui.unit.sp
 import com.otgflashtool.app.tools.AltMobileOsItem
 import com.otgflashtool.app.tools.CatalogSearchLink
 import com.otgflashtool.app.tools.CustomKernelCatalogItem
+import com.otgflashtool.app.tools.CustomOemUiItem
 import com.otgflashtool.app.tools.CustomRomCatalogItem
 import com.otgflashtool.app.tools.CustomRomRecoveryEngine
 import com.otgflashtool.app.tools.DeviceSpecProfile
@@ -75,14 +76,16 @@ fun EcosystemDiscoveryHubCard(
     // Collapsed by default so opening ROM Library or Root Sub-tab 5 is instant (< 5ms)
     var isExpanded by remember { mutableStateOf(initiallyExpanded) }
     // Default to a focused section instead of dumping all 114 cards synchronously
-    var selectedTab by remember { mutableStateOf(EcosystemTabCategory.ALT_OS_NETHUNTER) }
+    var selectedTab by remember { mutableStateOf(EcosystemTabCategory.CUSTOM_OEM_UI) }
+    var selectedOemBrand by remember { mutableStateOf("ALL") }
     var searchQuery by remember { mutableStateOf("") }
     var customWebQuery by remember { mutableStateOf("") }
-    var visibleLimit by remember(selectedTab, searchQuery) { mutableIntStateOf(PAGE_STEP) }
+    var visibleLimit by remember(selectedTab, selectedOemBrand, searchQuery) { mutableIntStateOf(PAGE_STEP) }
     var showUnofficialWarningDialog by remember { mutableStateOf<CatalogSearchLink?>(null) }
 
     val totalCount = remember {
-        EcosystemCatalogEngine.ALL_WORLD_ROMS.size +
+        EcosystemCatalogEngine.CUSTOM_OEM_UIS.size +
+            EcosystemCatalogEngine.ALL_WORLD_ROMS.size +
             EcosystemCatalogEngine.CUSTOM_KERNELS.size +
             EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size +
             EcosystemCatalogEngine.ROOT_METHODS_CATALOG.size +
@@ -118,9 +121,9 @@ fun EcosystemDiscoveryHubCard(
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = if (isFa) {
-                            "دایرةالمعارف و فایندر جهانی (رام · کرنل · کالی نت‌هانتر · روت · پچ)"
+                            "فایندر جهانی (Custom One UI و برندها · رام · کرنل · تلگرام · کالی · پچ)"
                         } else {
-                            "Global Finder Hub (ROMs · Kernels · NetHunter · Root · Patches)"
+                            "Global Finder (Custom One UI & Skins · ROMs · Kernels · Telegram · Patches)"
                         },
                         fontWeight = FontWeight.Bold,
                         fontSize = 13.sp,
@@ -129,9 +132,9 @@ fun EcosystemDiscoveryHubCard(
                     )
                     Text(
                         text = if (isFa) {
-                            "$totalCount مورد (${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} رام · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} کرنل · ${EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size} سیستم‌عامل) — برای ${if (isExpanded) "بستن" else "باز کردن"} ضربه بزنید"
+                            "$totalCount مورد (${EcosystemCatalogEngine.CUSTOM_OEM_UIS.size} رابط کاستوم · ${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} رام · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} کرنل + جستجوی تلگرام)"
                         } else {
-                            "$totalCount entries (${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} ROMs · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} Kernels · ${EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size} OSes) — tap to ${if (isExpanded) "collapse" else "expand"}"
+                            "$totalCount entries (${EcosystemCatalogEngine.CUSTOM_OEM_UIS.size} OEM UIs · ${EcosystemCatalogEngine.ALL_WORLD_ROMS.size} ROMs · ${EcosystemCatalogEngine.CUSTOM_KERNELS.size} Kernels + Telegram)"
                         },
                         fontSize = 10.sp,
                         fontFamily = FontFamily.Monospace,
@@ -148,6 +151,19 @@ fun EcosystemDiscoveryHubCard(
 
             if (isExpanded) {
                 val q = searchQuery.trim().lowercase(Locale.US)
+
+                val filteredOemUis = remember(q, selectedTab, selectedOemBrand) {
+                    if (selectedTab != EcosystemTabCategory.ALL && selectedTab != EcosystemTabCategory.CUSTOM_OEM_UI) emptyList()
+                    else EcosystemCatalogEngine.CUSTOM_OEM_UIS.filter {
+                        (selectedOemBrand == "ALL" || it.brandKey == selectedOemBrand) &&
+                            (q.isEmpty() ||
+                                it.name.lowercase(Locale.US).contains(q) ||
+                                it.brandKey.lowercase(Locale.US).contains(q) ||
+                                it.uiFamily.lowercase(Locale.US).contains(q) ||
+                                it.summaryFa.lowercase(Locale.US).contains(q) ||
+                                it.summaryEn.lowercase(Locale.US).contains(q))
+                    }
+                }
 
                 val filteredRoms = remember(q, selectedTab) {
                     if (selectedTab != EcosystemTabCategory.ALL && selectedTab != EcosystemTabCategory.CUSTOM_ROMS) emptyList()
@@ -237,9 +253,9 @@ fun EcosystemDiscoveryHubCard(
                         )
                         Text(
                             text = if (isFa) {
-                                "هشدار منابع غیررسمی: دکمه‌های «گوگل / DuckDuckGo / XDA / SourceForge / AFH / 4PDA» برای پیدا کردن رام‌ها و کرنل‌هایی است که در سایت اصلی نیستند. پیش از فلش هر فایل از سایت‌های متفرقه، کدنام دقیق گوشی و SHA-256 را بررسی کنید."
+                                "هشدار منابع غیررسمی: دکمه‌های «کانال‌های تلگرام (t.me) / گوگل / DuckDuckGo / XDA / SourceForge / AFH / 4PDA» برای پیدا کردن پورت‌ها، رام‌ها و کرنل‌هایی است که در سایت اصلی نیستند. پیش از فلش هر فایل از تلگرام یا وب، کدنام دقیق گوشی، بیت/ARB و SHA-256 را بررسی کنید."
                             } else {
-                                "Unofficial source warning: Web-wide buttons (Google / DuckDuckGo / XDA / SourceForge / AFH / 4PDA) locate builds not hosted on official sites. Verify exact codename and SHA-256 before flashing."
+                                "Unofficial source warning: Telegram (t.me) and web-wide buttons (Google / DuckDuckGo / XDA / SourceForge / AFH / 4PDA) locate builds not hosted on official sites. Verify exact codename, Binary/ARB & SHA-256 before flashing."
                             },
                             fontSize = 10.sp,
                             color = Color(0xFFFDE68A),
@@ -318,6 +334,7 @@ fun EcosystemDiscoveryHubCard(
                         val active = selectedTab == tab
                         val baseCount = when (tab) {
                             EcosystemTabCategory.ALL -> totalCount
+                            EcosystemTabCategory.CUSTOM_OEM_UI -> EcosystemCatalogEngine.CUSTOM_OEM_UIS.size
                             EcosystemTabCategory.CUSTOM_ROMS -> EcosystemCatalogEngine.ALL_WORLD_ROMS.size
                             EcosystemTabCategory.CUSTOM_KERNELS -> EcosystemCatalogEngine.CUSTOM_KERNELS.size
                             EcosystemTabCategory.ALT_OS_NETHUNTER -> EcosystemCatalogEngine.ALTERNATIVE_MOBILE_OS.size
@@ -364,9 +381,54 @@ fun EcosystemDiscoveryHubCard(
                     modifier = Modifier.fillMaxWidth()
                 )
 
+                // Brand Filter Strip when browsing Custom OEM UIs
+                if (selectedTab == EcosystemTabCategory.CUSTOM_OEM_UI) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        EcosystemCatalogEngine.OEM_UI_BRAND_FILTERS.forEach { bk ->
+                            val sel = selectedOemBrand == bk
+                            val lbl = if (bk == "ALL") (if (isFa) "همه برندها" else "All Brands") else bk
+                            Box(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(8.dp))
+                                    .background(if (sel) Color(0xFF2563EB) else Color(0xFF1E293B))
+                                    .clickable { selectedOemBrand = bk }
+                                    .padding(horizontal = 8.dp, vertical = 5.dp)
+                            ) {
+                                Text(
+                                    text = lbl,
+                                    fontSize = 9.sp,
+                                    fontWeight = if (sel) FontWeight.Bold else FontWeight.Medium,
+                                    color = if (sel) Color.White else Color(0xFFCBD5E1),
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
                 // Shared pagination budget across visible sections so at most visibleLimit cards are ever composed
                 var remainingBudget = visibleLimit
                 var totalMatched = 0
+
+                if (filteredOemUis.isNotEmpty()) {
+                    totalMatched += filteredOemUis.size
+                    val slice = filteredOemUis.take(remainingBudget.coerceAtLeast(0))
+                    if (slice.isNotEmpty()) {
+                        SectionHeading(
+                            title = if (isFa) "فایندر رابط‌های کاستوم (One UI · HyperOS · OxygenOS · ColorOS · NothingOS...)" else "Custom OEM UI Finder (One UI · HyperOS · OxygenOS · ColorOS · NothingOS...)",
+                            accent = Color(0xFF3B82F6)
+                        )
+                        slice.forEach { uiItem ->
+                            CustomOemUiRowCard(isFa, uiItem, activeProfile, ::requestOpenLink)
+                        }
+                        remainingBudget -= slice.size
+                    }
+                }
 
                 if (filteredAltOs.isNotEmpty()) {
                     totalMatched += filteredAltOs.size
@@ -653,6 +715,33 @@ private fun LazyCatalogLinkRow(
                     )
                 }
             )
+        }
+    }
+}
+
+@Composable
+private fun CustomOemUiRowCard(
+    isFa: Boolean,
+    item: CustomOemUiItem,
+    activeProfile: DeviceSpecProfile,
+    onRequestOpen: (CatalogSearchLink) -> Unit
+) {
+    val accent = Color(item.accentHex)
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(Color(0xFF0F172A), RoundedCornerShape(10.dp))
+            .border(1.dp, accent.copy(alpha = 0.45f), RoundedCornerShape(10.dp))
+            .padding(9.dp)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text(item.name, fontWeight = FontWeight.Bold, fontSize = 12.sp, color = Color.White, modifier = Modifier.weight(1f), maxLines = 2, overflow = TextOverflow.Ellipsis)
+                StatusTag(item.status, isFa)
+            }
+            Text("${item.brandKey} · ${item.uiFamily}", fontSize = 9.sp, fontFamily = FontFamily.Monospace, color = accent)
+            Text(if (isFa) item.summaryFa else item.summaryEn, fontSize = 10.sp, color = Color(0xFFCBD5E1), lineHeight = 14.sp)
+            LazyCatalogLinkRow(isFa, item.officialUrl, activeProfile, item.searchKeyword, "", onRequestOpen)
         }
     }
 }

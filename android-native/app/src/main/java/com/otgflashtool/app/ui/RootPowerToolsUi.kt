@@ -62,7 +62,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -74,7 +76,9 @@ import androidx.compose.ui.unit.sp
 import com.otgflashtool.app.tools.BuildPropEngine
 import com.otgflashtool.app.tools.BuildPropEntry
 import com.otgflashtool.app.tools.BuildPropSource
+import com.otgflashtool.app.tools.CustomRomRecoveryEngine
 import com.otgflashtool.app.tools.DiscoveredPatchFile
+import com.otgflashtool.app.tools.EcosystemCatalogEngine
 import com.otgflashtool.app.tools.PatchCategory
 import com.otgflashtool.app.tools.SamsungCscEngine
 import com.otgflashtool.app.tools.SamsungRootCscReport
@@ -584,9 +588,12 @@ fun PatchFileFinderCard(
     onSendToQueue: (DiscoveredPatchFile) -> Unit,
     formatBytes: (Long) -> String
 ) {
+    val context = LocalContext.current
+    val uriHandler = LocalUriHandler.current
     var selectedCategory by remember { mutableStateOf(PatchCategory.ALL) }
     var searchQuery by remember { mutableStateOf("") }
     var patchVisibleLimit by remember(selectedCategory, searchQuery, discoveredFiles) { mutableIntStateOf(15) }
+    var pendingPatchTgUrl by remember { mutableStateOf<String?>(null) }
 
     val countsByCat = remember(discoveredFiles) {
         buildMap {
@@ -680,6 +687,72 @@ fun PatchFileFinderCard(
                     Spacer(Modifier.width(4.dp))
                     Text(if (isFa) "اسکن عمیق روت" else "Root Deep Scan", fontSize = 11.sp, maxLines = 1)
                 }
+            }
+
+            OutlinedButton(
+                onClick = {
+                    val profile = CustomRomRecoveryEngine.detectHostProfile(context)
+                    val kw = searchQuery.trim().ifBlank { "patch OR vbmeta OR magisk OR KernelSU" }
+                    pendingPatchTgUrl = EcosystemCatalogEngine.buildTelegramChannelSearchLink(profile, kw).url
+                },
+                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
+                modifier = Modifier.fillMaxWidth().height(34.dp)
+            ) {
+                Icon(Icons.Default.Language, contentDescription = null, tint = Color(0xFF38BDF8), modifier = Modifier.size(14.dp))
+                Spacer(Modifier.width(6.dp))
+                Text(
+                    if (isFa) "+ جستجوی پچ در کانال‌های تلگرام (t.me)" else "+ Search Patches in Telegram Channels (t.me)",
+                    fontSize = 10.sp,
+                    color = Color(0xFF38BDF8),
+                    maxLines = 1
+                )
+            }
+
+            if (pendingPatchTgUrl != null) {
+                AlertDialog(
+                    onDismissRequest = { pendingPatchTgUrl = null },
+                    containerColor = Color(0xFF111827),
+                    titleContentColor = Color.White,
+                    textContentColor = Color(0xFFE2E8F0),
+                    icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(26.dp)) },
+                    title = {
+                        Text(
+                            text = if (isFa) "هشدار جستجو در کانال‌های تلگرام" else "Telegram Channel Search Warning",
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 14.sp
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = if (isFa) {
+                                "فایل‌های کانال‌های تلگرام منبع غیررسمی هستند؛ پیش از فلش حتماً کدنام گوشی، بیت/ARB و چک‌سام SHA-256 فایل را بررسی کنید."
+                            } else {
+                                "Telegram channels are unofficial third-party sources; always verify device codename, Binary/ARB, and SHA-256 before flashing."
+                            },
+                            fontSize = 12.sp,
+                            lineHeight = 18.sp
+                        )
+                    },
+                    confirmButton = {
+                        Button(
+                            onClick = {
+                                val u = pendingPatchTgUrl
+                                pendingPatchTgUrl = null
+                                if (u != null && u.startsWith("https://")) {
+                                    runCatching { uriHandler.openUri(u) }
+                                }
+                            },
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
+                        ) {
+                            Text(if (isFa) "متوجه شدم، باز کن" else "Open Search")
+                        }
+                    },
+                    dismissButton = {
+                        OutlinedButton(onClick = { pendingPatchTgUrl = null }) {
+                            Text(if (isFa) "انصراف" else "Cancel")
+                        }
+                    }
+                )
             }
 
             if (discoveredFiles.isNotEmpty()) {

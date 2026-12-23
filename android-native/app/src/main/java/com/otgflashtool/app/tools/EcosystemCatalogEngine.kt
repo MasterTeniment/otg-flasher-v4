@@ -8,6 +8,7 @@ enum class EcosystemTabCategory(
     val labelEn: String
 ) {
     ALL("همه", "All"),
+    CUSTOM_OEM_UI("رابط‌های کاستوم (One UI و...)", "Custom OEM UIs"),
     CUSTOM_ROMS("کاستوم رام‌ها", "Custom ROMs"),
     CUSTOM_KERNELS("کاستوم کرنل", "Custom Kernels"),
     ALT_OS_NETHUNTER("کالی و سیستم‌عامل‌ها", "NetHunter & Alt OS"),
@@ -96,6 +97,19 @@ data class OnlinePatchCategoryItem(
     val colorHex: Long
 )
 
+data class CustomOemUiItem(
+    val id: String,
+    val name: String,
+    val brandKey: String,        // e.g., "Samsung", "Xiaomi", "OnePlus/OPPO", "Nothing", etc.
+    val uiFamily: String,        // e.g., "One UI Port / Mod", "HyperOS / MIUI"
+    val status: MaintenanceStatus,
+    val summaryFa: String,
+    val summaryEn: String,
+    val officialUrl: String,
+    val searchKeyword: String,
+    val accentHex: Long = 0xFF38BDF8
+)
+
 object EcosystemCatalogEngine {
 
     private fun enc(raw: String): String = URLEncoder.encode(raw.trim(), "UTF-8")
@@ -115,6 +129,8 @@ object EcosystemCatalogEngine {
     )
 
     val WEB_SEARCH_PROVIDERS: List<SearchProviderSpec> = listOf(
+        SearchProviderSpec("tg", "+ تلگرام (کانال‌ها)", "+ Telegram"),
+        SearchProviderSpec("tg_ddg", "تلگرام (DDG)", "Telegram (DDG)"),
         SearchProviderSpec("xda", "جستجوی XDA", "XDA Forums"),
         SearchProviderSpec("google", "گوگل (وب)", "Google (Web)"),
         SearchProviderSpec("ddg", "DuckDuckGo", "DuckDuckGo"),
@@ -124,7 +140,22 @@ object EcosystemCatalogEngine {
         SearchProviderSpec("4pda", "4PDA", "4PDA")
     )
 
-    val CARD_SEARCH_PROVIDERS: List<SearchProviderSpec> = WEB_SEARCH_PROVIDERS.take(4)
+    val CARD_SEARCH_PROVIDERS: List<SearchProviderSpec> = listOf(
+        WEB_SEARCH_PROVIDERS[0], // tg
+        WEB_SEARCH_PROVIDERS[2], // xda
+        WEB_SEARCH_PROVIDERS[3], // google
+        WEB_SEARCH_PROVIDERS[5]  // github
+    )
+
+    /**
+     * Public FOSS Telegram channel search link (uses public t.me/s/ web index — zero API keys or scraping).
+     * Always marked isUnofficialWeb = true so the UI displays a clear verification warning.
+     */
+    fun buildTelegramChannelSearchLink(
+        deviceProfile: DeviceSpecProfile,
+        itemKeyword: String,
+        suffix: String = ""
+    ): CatalogSearchLink = buildSingleWebSearchLink("tg", deviceProfile, itemKeyword, suffix)
 
     fun buildSingleWebSearchLink(
         providerId: String,
@@ -136,6 +167,8 @@ object EcosystemCatalogEngine {
         val fullQuery = "$dev $itemKeyword $suffix".trim()
         val codeOnly = "${deviceProfile.codename.ifBlank { deviceProfile.modelFallback() }} $itemKeyword $suffix".trim()
         return when (providerId) {
+            "tg" -> CatalogSearchLink("کانال‌های تلگرام (t.me)", "Telegram Channels (t.me)", "https://www.google.com/search?q=${enc("site:t.me/s/ $fullQuery")}", true)
+            "tg_ddg" -> CatalogSearchLink("تلگرام در DuckDuckGo", "Telegram (DuckDuckGo)", "https://duckduckgo.com/?q=${enc("site:t.me $fullQuery")}", true)
             "xda" -> CatalogSearchLink("جستجوی XDA", "XDA Forums", "https://xdaforums.com/search/?q=${enc(fullQuery)}", true)
             "google" -> CatalogSearchLink("گوگل (تمام وب)", "Google (Web)", "https://www.google.com/search?q=${enc("$fullQuery download")}", true)
             "ddg" -> CatalogSearchLink("DuckDuckGo", "DuckDuckGo", "https://duckduckgo.com/?q=${enc("$fullQuery download")}", true)
@@ -147,7 +180,7 @@ object EcosystemCatalogEngine {
     }
 
     /**
-     * Generates Official + Community + Unofficial Web-Wide search links for any ROM, Kernel, OS, or Patch.
+     * Generates Official + Community + Telegram + Unofficial Web-Wide search links for any ROM, Kernel, OS, or Patch.
      * Any link with isUnofficialWeb = true must trigger a visible warning notice in the UI.
      */
     fun buildWebSearchLinks(
@@ -933,5 +966,263 @@ object EcosystemCatalogEngine {
             "جستجوی اطلاعاتی فایل‌های سرویس Qualcomm EDL Firehose، MediaTek Scatter/DA و PAC (با نهایت احتیاط!).",
             "Informational search for EDL Firehose, MTK Scatter/DA & unbrick packages.",
             "https://xdaforums.com/search/?q=unbrick+firehose+scatter", "unbrick firehose OR scatter", 0xFFEF4444)
+    )
+
+    // -------------------------------------------------------------------------
+    // 6. Custom OEM UI / Brand Skin Finder (Custom One UI & Every Brand UI Port)
+    // -------------------------------------------------------------------------
+    val OEM_UI_BRAND_FILTERS: List<String> = listOf(
+        "ALL",
+        "Samsung",
+        "Xiaomi",
+        "OnePlus/OPPO/Realme",
+        "Nothing",
+        "Pixel",
+        "Vivo/iQOO",
+        "Motorola",
+        "Huawei/Honor",
+        "Sony/ASUS",
+        "Transsion/ZTE/Meizu",
+        "Universal GSI"
+    )
+
+    val CUSTOM_OEM_UIS: List<CustomOemUiItem> = listOf(
+        // Samsung — Custom One UI
+        CustomOemUiItem(
+            id = "oneui_un1ca",
+            name = "UN1CA (Custom One UI + Galaxy AI)",
+            brandKey = "Samsung",
+            uiFamily = "Samsung One UI 6.x / 7.x Mod",
+            status = MaintenanceStatus.ACTIVE,
+            summaryFa = "معروف‌ترین رام کاستوم One UI سامسونگ؛ سبک‌شده، بدون برنامه‌های اضافی و همراه با امکانات پرچم‌داران و Galaxy AI برای سری S و A.",
+            summaryEn = "Leading open-source debloated Samsung One UI mod bringing flagship & Galaxy AI features to S and A series.",
+            officialUrl = "https://github.com/salvo-giangrieco/UN1CA",
+            searchKeyword = "UN1CA One UI ROM",
+            accentHex = 0xFF3B82F6
+        ),
+        CustomOemUiItem(
+            id = "oneui_extremerom",
+            name = "ExtremeROM / NCX One UI",
+            brandKey = "Samsung",
+            uiFamily = "Samsung One UI Flagship Port",
+            status = MaintenanceStatus.ACTIVE,
+            summaryFa = "پورت‌های بسیار پرطرفدار One UI پرچم‌داران جدید سامسونگ برای گوشی‌های سری A، S و Note با بهینه‌سازی رم و باتری.",
+            summaryEn = "Popular flagship One UI ports targeting Galaxy A, S & Note models with tuned smoothness.",
+            officialUrl = "https://github.com/ExtremeXT",
+            searchKeyword = "ExtremeROM OR NCX One UI port",
+            accentHex = 0xFF3B82F6
+        ),
+        CustomOemUiItem(
+            id = "oneui_noble",
+            name = "Noble ROM (Legacy Galaxy One UI Port)",
+            brandKey = "Samsung",
+            uiFamily = "Samsung One UI Port",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "آوردن نسخه‌های جدیدتر One UI به پرچم‌داران قدیمی‌تر سامسونگ (مثل S9، S10، Note 9، Note 10).",
+            summaryEn = "Brings modern Samsung One UI versions to older Galaxy S9/S10/Note9/Note10 flagships.",
+            officialUrl = "https://xdaforums.com/search/?q=Noble+ROM+One+UI",
+            searchKeyword = "Noble ROM One UI",
+            accentHex = 0xFF3B82F6
+        ),
+        CustomOemUiItem(
+            id = "oneui_drketan_beyond",
+            name = "Dr.Ketan / BeyondROM (Tweaked One UI)",
+            brandKey = "Samsung",
+            uiFamily = "Samsung Stock-Base Custom",
+            status = MaintenanceStatus.ACTIVE,
+            summaryFa = "رام‌های سبک‌شده و تقویت‌شده بر پایه رام رسمی سامسونگ با امکانات حرفه‌ای، دیبلوت و تنظیمات اختصاصی.",
+            summaryEn = "Refined stock-based Samsung One UI ROMs with debloating and power-user tweaks.",
+            officialUrl = "https://xdaforums.com/search/?q=Dr.Ketan+OR+BeyondROM",
+            searchKeyword = "Dr.Ketan OR BeyondROM One UI",
+            accentHex = 0xFF3B82F6
+        ),
+        CustomOemUiItem(
+            id = "oneui_port_generic",
+            name = "Custom One UI Port Finder (هر مدل سامسونگ)",
+            brandKey = "Samsung",
+            uiFamily = "One UI 5 / 6 / 7 Ports",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "جستجوی اختصاصی پورت‌های غیررسمی One UI و One UI Core در XDA، گیت‌هاب و کانال‌های تلگرام بر اساس کدنام دقیق دستگاه.",
+            summaryEn = "Targeted search for community One UI 5/6/7 ports across XDA, GitHub & Telegram channels.",
+            officialUrl = "",
+            searchKeyword = "One UI port ROM",
+            accentHex = 0xFF3B82F6
+        ),
+
+        // Xiaomi / Redmi / POCO — Custom HyperOS & MIUI
+        CustomOemUiItem(
+            id = "xiaomi_eu_hyperos",
+            name = "Xiaomi.eu (Custom HyperOS / MIUI)",
+            brandKey = "Xiaomi",
+            uiFamily = "HyperOS / MIUI Stock Mod",
+            status = MaintenanceStatus.ACTIVE,
+            summaryFa = "محبوب‌ترین رابط کاستوم شیائومی بر پایه رام چین؛ بدون تبلیغات، با زبان کامل، دوربین پرچم‌دار و سرویس گوگل داخلی.",
+            summaryEn = "Gold-standard China-base HyperOS/MIUI ROM — ad-free, debloated, multilingual, full camera & GApps.",
+            officialUrl = "https://xiaomi.eu/community/",
+            searchKeyword = "Xiaomi.eu HyperOS MIUI",
+            accentHex = 0xFFF97316
+        ),
+        CustomOemUiItem(
+            id = "xiaomi_elite_pulse_hellas",
+            name = "EliteRom / Pulse / MIUI Hellas / MiTN",
+            brandKey = "Xiaomi",
+            uiFamily = "Custom HyperOS / MIUI Ports",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "مجموعه محبوب‌ترین مودهای جامعه برای HyperOS و MIUI با کنترل‌سنتر جدید، انیمیشن‌های روان و ویرایشگر پیشرفته.",
+            summaryEn = "Community HyperOS & MIUI modded builds featuring enhanced UI controls, animations & battery tuning.",
+            officialUrl = "https://xdaforums.com/search/?q=HyperOS+port+OR+EliteRom",
+            searchKeyword = "HyperOS port OR EliteRom OR Pulse ROM",
+            accentHex = 0xFFF97316
+        ),
+        CustomOemUiItem(
+            id = "xiaomi_hyperos_port_other",
+            name = "HyperOS / MIUI Port (پورت روی برندهای دیگر هم!)",
+            brandKey = "Xiaomi",
+            uiFamily = "Cross-Device HyperOS Port",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "جستجوی پورت‌های HyperOS روی گوشی‌های شیائومی قدیمی‌تر و حتی برخی گوشی‌های غیرشیائومی (وان‌پلاس، ریلمی، سامسونگ).",
+            summaryEn = "Search cross-device HyperOS & MIUI ports for legacy Xiaomi phones and select other brands.",
+            officialUrl = "",
+            searchKeyword = "HyperOS port ROM",
+            accentHex = 0xFFF97316
+        ),
+
+        // OnePlus / OPPO / Realme — OxygenOS / ColorOS / Realme UI
+        CustomOemUiItem(
+            id = "oos_coloros_port",
+            name = "OxygenOS Port / Mod (OnePlus UI)",
+            brandKey = "OnePlus/OPPO/Realme",
+            uiFamily = "OxygenOS 13 / 14 / 15",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "پورت رابط سریع و روان OxygenOS وان‌پلاس برای مدل‌های دیگر OnePlus، شیائومی/پوکو و برخی گوشی‌های اسنپدراگون.",
+            summaryEn = "Fast, clean OxygenOS ports adapted for other OnePlus, Xiaomi/POCO & Snapdragon devices.",
+            officialUrl = "https://xdaforums.com/search/?q=OxygenOS+port+ROM",
+            searchKeyword = "OxygenOS port ROM",
+            accentHex = 0xFFEF4444
+        ),
+        CustomOemUiItem(
+            id = "coloros_realmeui_port",
+            name = "ColorOS & Realme UI Ports / Mods",
+            brandKey = "OnePlus/OPPO/Realme",
+            uiFamily = "ColorOS / Realme UI 5 & 6",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "جستجوی پورت‌های ColorOS اوپو و Realme UI با انیمیشن‌های فوق‌العاده نرم و امکانات دوربین روی دستگاه‌های سازگار.",
+            summaryEn = "Smooth ColorOS and Realme UI community ports with flagship animations and extra features.",
+            officialUrl = "https://xdaforums.com/search/?q=ColorOS+OR+RealmeUI+port+ROM",
+            searchKeyword = "ColorOS OR Realme UI port ROM",
+            accentHex = 0xFFEF4444
+        ),
+
+        // Nothing OS
+        CustomOemUiItem(
+            id = "nothingos_port",
+            name = "Nothing OS Port (رابط خاص Nothing)",
+            brandKey = "Nothing",
+            uiFamily = "Nothing OS 2.x / 3.x Port",
+            status = MaintenanceStatus.EXPERIMENTAL,
+            summaryFa = "تجربه طراحی مینیمال و ماتریس نقطه‌ای Nothing OS روی گوشی‌های Nothing و پورت‌های آزمایشی جامعه برای سایر برندها.",
+            summaryEn = "Minimal dot-matrix Nothing OS community ports for Nothing devices & experimental targets.",
+            officialUrl = "https://xdaforums.com/search/?q=NothingOS+port+ROM",
+            searchKeyword = "Nothing OS port ROM",
+            accentHex = 0xFFE2E8F0
+        ),
+
+        // Google Pixel UI
+        CustomOemUiItem(
+            id = "pixelui_port",
+            name = "PixelUI / Pixel Experience / PixelOS Mods",
+            brandKey = "Pixel",
+            uiFamily = "Google Pixel UI",
+            status = MaintenanceStatus.ACTIVE,
+            summaryFa = "آوردن رابط کاربری خالص و هوشمند Google Pixel (تم Monet، انیمیشن‌ها و امکانات انحصاری) روی تمام برندها.",
+            summaryEn = "Pure Google Pixel UI experience & exclusive features ported across nearly all Android brands.",
+            officialUrl = "https://pixelos.net/",
+            searchKeyword = "PixelOS OR PixelUI port ROM",
+            accentHex = 0xFF10B981
+        ),
+
+        // Vivo / iQOO — OriginOS & FuntouchOS
+        CustomOemUiItem(
+            id = "originos_funtouch_port",
+            name = "OriginOS & FuntouchOS Ports (Vivo / iQOO)",
+            brandKey = "Vivo/iQOO",
+            uiFamily = "OriginOS 4/5 · FuntouchOS",
+            status = MaintenanceStatus.EXPERIMENTAL,
+            summaryFa = "پورت‌های رابط پرانیمیشن OriginOS چین و FuntouchOS ویوو برای گوشی‌های سازگار جامعه.",
+            summaryEn = "Fluid OriginOS & FuntouchOS community ports for supported Snapdragon/Dimensity models.",
+            officialUrl = "https://xdaforums.com/search/?q=OriginOS+port+ROM",
+            searchKeyword = "OriginOS OR FuntouchOS port ROM",
+            accentHex = 0xFF6366F1
+        ),
+
+        // Motorola — MyUX / Hello UI
+        CustomOemUiItem(
+            id = "moto_myux_helloui",
+            name = "Motorola MyUX & Hello UI Ports",
+            brandKey = "Motorola",
+            uiFamily = "MyUX / Hello UI",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "رابط کاربری بسیار نزدیک به اندروید خام موتورولا با ژست‌های حرکتی معروف (تکان دادن برای چراغ‌قوه و دوربین).",
+            summaryEn = "Near-stock Motorola MyUX & Hello UI ports with signature Moto gestures.",
+            officialUrl = "https://xdaforums.com/search/?q=Hello+UI+OR+MyUX+port",
+            searchKeyword = "Hello UI OR MyUX port ROM",
+            accentHex = 0xFF06B6D4
+        ),
+
+        // Huawei / Honor — EMUI & MagicOS
+        CustomOemUiItem(
+            id = "emui_magicos_mod",
+            name = "EMUI / MagicOS Mods & Custom Ports",
+            brandKey = "Huawei/Honor",
+            uiFamily = "EMUI / MagicOS",
+            status = MaintenanceStatus.EXPERIMENTAL,
+            summaryFa = "جستجوی رام‌های سبک‌شده، تم‌ها و پورت‌های جامعه‌محور EMUI هواوی و MagicOS آنر (توجه: بیشتر مدل‌های جدید بوت‌لودر قفل دارند).",
+            summaryEn = "Search community EMUI & MagicOS modded builds and themes (note: locked bootloaders limit modern devices).",
+            officialUrl = "https://xdaforums.com/search/?q=MagicOS+OR+EMUI+port+ROM",
+            searchKeyword = "EMUI OR MagicOS port ROM",
+            accentHex = 0xFFEC4899
+        ),
+
+        // Sony / ASUS
+        CustomOemUiItem(
+            id = "xperia_rog_zenui",
+            name = "Xperia UI (Sony) · ROG UI / ZenUI (ASUS)",
+            brandKey = "Sony/ASUS",
+            uiFamily = "Xperia UI · ROG Gaming UI",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "یافتن پورت‌ها و رام‌های سبک‌شده سونی اکسپریا، ZenUI و رابط گیمینگ ROG UI ایسوس.",
+            summaryEn = "Community Xperia UI, ZenUI & gaming-focused ROG UI ports and debloated builds.",
+            officialUrl = "https://xdaforums.com/search/?q=Xperia+UI+OR+ROG+UI+port",
+            searchKeyword = "Xperia UI OR ROG UI OR ZenUI port",
+            accentHex = 0xFFA855F7
+        ),
+
+        // Transsion (Infinix / Tecno / itel) · ZTE / RedMagic · Meizu Flyme
+        CustomOemUiItem(
+            id = "xos_hios_redmagic_flyme",
+            name = "XOS / HiOS · RedMagic OS / MyOS · Flyme OS",
+            brandKey = "Transsion/ZTE/Meizu",
+            uiFamily = "XOS · HiOS · RedMagic · Flyme",
+            status = MaintenanceStatus.EXPERIMENTAL,
+            summaryFa = "رابط‌های کاستوم و پورت‌های کمیاب Infinix/Tecno (XOS/HiOS)، رابط گیمینگ Nubia RedMagic OS / MyOS و رابط روان Meizu Flyme OS.",
+            summaryEn = "Niche community ports for Infinix/Tecno (XOS/HiOS), Nubia RedMagic OS / MyOS & Meizu Flyme OS.",
+            officialUrl = "https://xdaforums.com/search/?q=Flyme+OR+RedMagic+OR+XOS+port",
+            searchKeyword = "Flyme OR RedMagic OS OR XOS HiOS port",
+            accentHex = 0xFF14B8A6
+        ),
+
+        // Universal Brand-Skin GSI Ports
+        CustomOemUiItem(
+            id = "oem_skin_gsi_universal",
+            name = "OEM Skin GSI Ports (One UI · HyperOS · ColorOS · MyUX · Flyme)",
+            brandKey = "Universal GSI",
+            uiFamily = "Project Treble OEM-Skin GSIs",
+            status = MaintenanceStatus.COMMUNITY,
+            summaryFa = "اگر برای مدل گوشی‌ات پورت اختصاصی پیدا نشد، نسخه GSI رابط کاربری برندهای دیگر را از پروژه‌های Treble / Mystic GSI / Nippon GSI (و کانال‌های تلگرام) جستجو کن!",
+            summaryEn = "When no device-specific port exists, search OEM-skin Project Treble GSIs (One UI, HyperOS, ColorOS, OxygenOS, Flyme) across web & Telegram.",
+            officialUrl = "https://sourceforge.net/projects/mystic-gsi-updates/",
+            searchKeyword = "GSI OneUI OR HyperOS OR ColorOS OR OxygenOS",
+            accentHex = 0xFFFBBF24
+        )
     )
 }

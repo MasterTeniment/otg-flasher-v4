@@ -1,0 +1,8 @@
+- Added Custom OEM UI / Brand Skin Finder (Custom One UI & every major brand UI port):
+  * Samsung Custom One UI (UN1CA, ExtremeROM/NCX, Noble ROM, Dr.Ketan/BeyondROM, generic One UI ports)
+  * Xiaomi/Redmi/POCO (Xiaomi.eu, EliteRom/Pulse/Hellas, cross-device HyperOS/MIUI ports)
+  * OnePlus/OPPO/Realme (OxygenOS, ColorOS, Realme UI ports)
+  * Nothing OS, Google PixelUI, Vivo OriginOS/FuntouchOS, Motorola MyUX/Hello UI, Huawei EMUI/MagicOS, Sony Xperia UI, ASUS ROG/ZenUI, Infinix/Tecno XOS/HiOS, Nubia RedMagic/MyOS, Meizu Flyme OS & Universal OEM-Skin GSIs.
+  * Instant brand filter strip (collapsed by default, zero lag).
+- Added "+ Search Telegram Channels (t.me)" across every Finder section (Recovery Finder, Custom ROM Finder, Global Finder Hub, and Patch File Finder) with unofficial-source verification warnings (codename, Binary/ARB & SHA-256).
+- 100% FOSS / F-Droid safe (public t.me/s/ web search, zero API tokens or scraping).

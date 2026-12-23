@@ -15,7 +15,7 @@
 
 **OTG FlashTool** (`com.otgflashtool.app`) is an independent, open-source native Android utility built with **Kotlin** and **Jetpack Compose** that lets you flash firmware packages, inspect PIT partition tables, and execute **ADB / Fastboot** commands on a second Android device directly over a **USB OTG cable** — eliminating the need for a PC.
 
-> **Note:** This is the actively maintained repository (current version **v4.4.0**). The older [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) repository is no longer updated.
+> **Note:** This is the actively maintained repository (current version **v4.4.1**). The older [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) repository is no longer updated.
 
 ### ✨ Features
 * **PC-Free Flashing:** Flash firmware directly from one Android device to another via USB OTG.

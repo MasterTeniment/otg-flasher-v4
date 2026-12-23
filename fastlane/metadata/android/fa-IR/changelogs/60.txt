@@ -1,0 +1,8 @@
+- افزودن «فایندر رابط‌های کاربری کاستوم (Custom One UI و همه برندها)»:
+  * سامسونگ: UN1CA، ExtremeROM/NCX، Noble ROM، Dr.Ketan/BeyondROM و جستجوی پورت‌های One UI
+  * شیائومی/ردمی/پوکو: Xiaomi.eu، EliteRom/Pulse/Hellas و پورت‌های HyperOS/MIUI
+  * وان‌پلاس/اوپو/ریلمی: OxygenOS، ColorOS و Realme UI
+  * Nothing OS، Google PixelUI، Vivo OriginOS/FuntouchOS، Motorola MyUX/Hello UI، Huawei EMUI/MagicOS، Sony Xperia UI، ASUS ROG/ZenUI، Infinix/Tecno XOS/HiOS، Nubia RedMagic/MyOS، Meizu Flyme و GSIهای پوسته‌های برندها.
+  * دارای نوار فیلتر سریع بر اساس برند (جمع‌شده پیش‌فرض و بدون لگ).
+- افزودن دکمه «+ جستجو در کانال‌های تلگرام (t.me)» در تمام بخش‌های Finder (ریکاوری، کاستوم رام، فایندر جهانی و فایندر پچ) همراه با هشدار بررسی کدنام، بیت/ARB و SHA-256 قبل از فلش.
+- کاملاً متن‌باز و سازگار با F-Droid (بدون نیاز به API یا لاگین تلگرام).

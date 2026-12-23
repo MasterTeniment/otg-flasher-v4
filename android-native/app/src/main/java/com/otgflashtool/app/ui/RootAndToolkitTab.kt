@@ -1427,6 +1427,7 @@ fun RecoveryAndRomFinderSection(
     var selectedSource by remember { mutableStateOf(DeviceProfileSource.HOST) }
     var manualQuery by remember { mutableStateOf("") }
     var selectedPresetCodename by remember { mutableStateOf<String?>(null) }
+    var pendingTgLink by remember { mutableStateOf<com.otgflashtool.app.tools.CatalogSearchLink?>(null) }
 
     val activeProfile = when (selectedSource) {
         DeviceProfileSource.HOST -> hostProfile
@@ -2000,25 +2001,38 @@ fun RecoveryAndRomFinderSection(
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OutlinedButton(
                                 onClick = { onOpenExternalUrl(rec.officialDeviceUrl) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                 modifier = Modifier.weight(1f).height(32.dp)
                             ) {
-                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (isFa) "صفحه رسمی" else "Official", fontSize = 10.sp, maxLines = 1)
+                                Icon(Icons.Default.OpenInNew, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(if (isFa) "رسمی" else "Official", fontSize = 10.sp, maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = { onOpenExternalUrl(rec.searchUrl) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                 modifier = Modifier.weight(1f).height(32.dp)
                             ) {
-                                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (isFa) "جستجو در XDA" else "Search XDA", fontSize = 10.sp, maxLines = 1)
+                                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("XDA", fontSize = 10.sp, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    pendingTgLink = com.otgflashtool.app.tools.EcosystemCatalogEngine.buildTelegramChannelSearchLink(
+                                        deviceProfile = activeProfile,
+                                        itemKeyword = rec.name,
+                                        suffix = "recovery"
+                                    )
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f).height(32.dp)
+                            ) {
+                                Text(if (isFa) "+ تلگرام" else "+ Telegram", fontSize = 10.sp, maxLines = 1, color = Color(0xFF38BDF8))
                             }
                         }
                     }
@@ -2097,25 +2111,38 @@ fun RecoveryAndRomFinderSection(
                         )
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             OutlinedButton(
                                 onClick = { onOpenExternalUrl(rom.officialUrl) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                 modifier = Modifier.weight(1f).height(32.dp)
                             ) {
-                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (isFa) "دانلود رسمی" else "Official", fontSize = 10.sp, maxLines = 1)
+                                Icon(Icons.Default.Download, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text(if (isFa) "رسمی" else "Official", fontSize = 10.sp, maxLines = 1)
                             }
                             OutlinedButton(
                                 onClick = { onOpenExternalUrl(rom.xdaSearchUrl) },
-                                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 4.dp),
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
                                 modifier = Modifier.weight(1f).height(32.dp)
                             ) {
-                                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(13.dp))
-                                Spacer(modifier = Modifier.width(4.dp))
-                                Text(if (isFa) "انجمن XDA" else "XDA Thread", fontSize = 10.sp, maxLines = 1)
+                                Icon(Icons.Default.Search, contentDescription = null, modifier = Modifier.size(12.dp))
+                                Spacer(modifier = Modifier.width(3.dp))
+                                Text("XDA", fontSize = 10.sp, maxLines = 1)
+                            }
+                            OutlinedButton(
+                                onClick = {
+                                    pendingTgLink = com.otgflashtool.app.tools.EcosystemCatalogEngine.buildTelegramChannelSearchLink(
+                                        deviceProfile = activeProfile,
+                                        itemKeyword = rom.name,
+                                        suffix = "ROM"
+                                    )
+                                },
+                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                modifier = Modifier.weight(1f).height(32.dp)
+                            ) {
+                                Text(if (isFa) "+ تلگرام" else "+ Telegram", fontSize = 10.sp, maxLines = 1, color = Color(0xFF38BDF8))
                             }
                         }
                     }
@@ -2124,7 +2151,53 @@ fun RecoveryAndRomFinderSection(
         }
     }
 
-    // Card 3: Global Finder Hub (48+ Custom ROMs, 20+ Custom Kernels, Kali NetHunter & Rare OSes, Root Files incl. SuperSU, Online Patch Finder & Unofficial Web Search)
+    val tgWarning = pendingTgLink
+    if (tgWarning != null) {
+        AlertDialog(
+            onDismissRequest = { pendingTgLink = null },
+            containerColor = Color(0xFF111827),
+            titleContentColor = Color.White,
+            textContentColor = Color(0xFFE2E8F0),
+            icon = { Icon(Icons.Default.Warning, contentDescription = null, tint = Color(0xFFF59E0B), modifier = Modifier.size(26.dp)) },
+            title = {
+                Text(
+                    text = if (isFa) "هشدار جستجو در کانال‌های تلگرام" else "Telegram Channel Search Warning",
+                    fontWeight = FontWeight.Bold,
+                    fontSize = 14.sp
+                )
+            },
+            text = {
+                Text(
+                    text = if (isFa) {
+                        "این جستجو کانال‌های عمومی تلگرام (t.me) را در مرورگر باز می‌کند. کانال‌های تلگرام منبع غیررسمی هستند؛ قبل از فلش حتماً کدنام (${activeProfile.codename})، بیت/ARB و هش SHA-256 فایل را بررسی کنید."
+                    } else {
+                        "This searches public Telegram channels (t.me) in your browser. Telegram channels are unofficial third-party sources; always verify codename (${activeProfile.codename}), Binary/ARB, and SHA-256 before flashing."
+                    },
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        val url = tgWarning.url
+                        pendingTgLink = null
+                        onOpenExternalUrl(url)
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF0284C7))
+                ) {
+                    Text(if (isFa) "متوجه شدم، جستجو کن" else "Search Telegram")
+                }
+            },
+            dismissButton = {
+                OutlinedButton(onClick = { pendingTgLink = null }) {
+                    Text(if (isFa) "انصراف" else "Cancel")
+                }
+            }
+        )
+    }
+
+    // Card 3: Global Finder Hub (Custom One UI & OEM UIs, 48+ Custom ROMs, 20+ Custom Kernels, Kali NetHunter & Rare OSes, Root Files, Online Patch Finder & Telegram Search)
     EcosystemDiscoveryHubCard(
         isFa = isFa,
         activeProfile = activeProfile,
