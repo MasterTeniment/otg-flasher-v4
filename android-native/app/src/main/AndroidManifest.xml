@@ -11,7 +11,7 @@
         android:name="android.software.leanback"
         android:required="false" />
 
-    <!-- Standard permissions (NO MANAGE_EXTERNAL_STORAGE, NO Root). INTERNET is used strictly for local Wi-Fi Wireless Download Mode (TCP 13579) and optional manual GitHub release checks. -->
+    <!-- Standard permissions (NO MANAGE_EXTERNAL_STORAGE, NO Root). Core USB operations work locally; INTERNET is used only for local Wi-Fi TCP 13579 mode and opt-in HTTPS update / driver-manifest checks. -->
     <uses-permission android:name="android.permission.INTERNET" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />

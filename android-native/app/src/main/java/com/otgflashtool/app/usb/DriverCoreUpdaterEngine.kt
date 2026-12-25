@@ -19,7 +19,8 @@ data class DriverCorePcPackage(
     val titleFa: String,
     val fileName: String,
     val url: String,
-    val isDirectDownload: Boolean
+    val isDirectDownload: Boolean,
+    val sha256: String = ""
 )
 
 data class DriverCoreState(
@@ -60,6 +61,17 @@ object DriverCoreUpdaterEngine {
     private const val KEY_LAST_MANIFEST_VER = "last_manifest_version_v1"
 
     private const val BUILTIN_MANIFEST_VERSION = "4.3.4"
+    private const val SUPPORTED_SCHEMA_VERSION = 1
+    private const val MAX_CORES = 32
+    private const val MAX_TOTAL_RULES = 512
+    private val SHA256_REGEX = Regex("^[0-9a-fA-F]{64}$")
+    private val APPROVED_PACKAGE_HOSTS = setOf(
+        "dl.google.com",
+        "developer.samsung.com",
+        "developer.android.com",
+        "github.com",
+        "raw.githubusercontent.com"
+    )
     const val RAW_MANIFEST_URL =
         "https://raw.githubusercontent.com/MasterTeniment/otg-flasher-v4/main/android-native/driver-cores.json"
     private const val GITHUB_CONTENTS_API_URL =
@@ -265,18 +277,34 @@ object DriverCoreUpdaterEngine {
 
     private fun parseHexOrDecInt(raw: String): Int {
         val clean = raw.trim()
-        if (clean.isEmpty()) return 0
+        if (clean.isEmpty()) return -1
         return if (clean.startsWith("0x", ignoreCase = true)) {
-            clean.substring(2).toIntOrNull(16) ?: 0
+            clean.substring(2).toIntOrNull(16) ?: -1
         } else {
-            clean.toIntOrNull(10) ?: clean.toIntOrNull(16) ?: 0
+            clean.toIntOrNull(10) ?: -1
         }
     }
 
-    private fun parseProtocolHint(raw: String): DetectedProtocol? {
+    private fun isValidUsbId(id: Int): Boolean = id in 1..0xFFFF
+
+    private fun isApprovedHttpsUrl(rawUrl: String): Boolean {
+        val uri = runCatching { java.net.URI(rawUrl.trim()) }.getOrNull() ?: return false
+        val scheme = uri.scheme?.lowercase(Locale.US) ?: return false
+        val host = uri.host?.lowercase(Locale.US) ?: return false
+        if (scheme != "https") return false
+        return APPROVED_PACKAGE_HOSTS.any { host == it || host.endsWith(".$it") }
+    }
+
+    private fun normalizeSha256(raw: String): String {
+        val clean = raw.trim().lowercase(Locale.US)
+        return if (SHA256_REGEX.matches(clean)) clean else ""
+    }
+
+    private fun parseProtocolHintStrict(raw: String): Pair<Boolean, DetectedProtocol?> {
         val clean = raw.trim()
-        if (clean.isEmpty()) return null
-        return DetectedProtocol.values().firstOrNull { it.name.equals(clean, ignoreCase = true) }
+        if (clean.isEmpty()) return true to null
+        val matched = DetectedProtocol.values().firstOrNull { it.name.equals(clean, ignoreCase = true) }
+        return if (matched != null) (true to matched) else (false to null)
     }
 
     private fun serializeCoreToJson(core: DriverCoreState): JSONObject {
@@ -312,38 +340,59 @@ object DriverCoreUpdaterEngine {
             po.put("fileName", pkg.fileName)
             po.put("url", pkg.url)
             po.put("isDirectDownload", pkg.isDirectDownload)
+            if (pkg.sha256.isNotBlank()) po.put("sha256", pkg.sha256)
             pkgArr.put(po)
         }
         obj.put("pcPackages", pkgArr)
         return obj
     }
 
-    private fun parseCoreFromJson(obj: JSONObject, markOtaUpdated: Boolean): DriverCoreState? {
+    private fun parseCoreFromJson(
+        obj: JSONObject,
+        markOtaUpdated: Boolean,
+        seenVidPid: MutableMap<Int, DetectedProtocol?> = mutableMapOf(),
+        remainingRuleBudget: Int = MAX_TOTAL_RULES
+    ): DriverCoreState? {
         val id = obj.optString("id", "").trim()
         if (id.isEmpty()) return null
         val vidsArr = obj.optJSONArray("vids")
         val vids = mutableListOf<String>()
         if (vidsArr != null) {
             for (i in 0 until vidsArr.length()) {
-                val v = vidsArr.optString(i, "").trim()
-                if (v.isNotEmpty()) vids.add(v)
+                val rawVid = vidsArr.optString(i, "").trim()
+                val vidInt = parseHexOrDecInt(rawVid)
+                if (isValidUsbId(vidInt)) {
+                    vids.add("0x%04X".format(Locale.US, vidInt))
+                }
             }
         }
         val entriesArr = obj.optJSONArray("entries")
         val entries = mutableListOf<DynamicUsbDriverRule>()
         if (entriesArr != null) {
             for (i in 0 until entriesArr.length()) {
+                if (entries.size >= remainingRuleBudget) break
                 val eo = entriesArr.optJSONObject(i) ?: continue
                 val vid = parseHexOrDecInt(eo.optString("vid", ""))
                 val pid = parseHexOrDecInt(eo.optString("pid", ""))
-                if (vid <= 0) continue
+                if (!isValidUsbId(vid) || !isValidUsbId(pid)) continue
+
+                val (validProto, protoHint) = parseProtocolHintStrict(eo.optString("protocol", ""))
+                if (!validProto) continue
+
+                val key = (vid shl 16) or pid
+                if (seenVidPid.containsKey(key)) {
+                    // Reject duplicate/conflicting VID:PID entries silently to prevent protocol misdetection
+                    continue
+                }
+                seenVidPid[key] = protoHint
+
                 entries.add(
                     DynamicUsbDriverRule(
                         vendorId = vid,
                         productId = pid,
-                        vendorName = eo.optString("vendorName", ""),
-                        driverLabel = eo.optString("driverLabel", ""),
-                        protocolHint = parseProtocolHint(eo.optString("protocol", ""))
+                        vendorName = eo.optString("vendorName", "").trim().take(80),
+                        driverLabel = eo.optString("driverLabel", "").trim().take(120),
+                        protocolHint = protoHint
                     )
                 )
             }
@@ -354,15 +403,16 @@ object DriverCoreUpdaterEngine {
             for (i in 0 until pkgArr.length()) {
                 val po = pkgArr.optJSONObject(i) ?: continue
                 val url = po.optString("url", "").trim()
-                if (url.isEmpty()) continue
+                if (url.isEmpty() || !isApprovedHttpsUrl(url)) continue
                 pkgs.add(
                     DriverCorePcPackage(
-                        id = po.optString("id", "pkg_$i"),
-                        titleEn = po.optString("titleEn", "Driver Package"),
-                        titleFa = po.optString("titleFa", "بسته درایور"),
-                        fileName = po.optString("fileName", "driver.zip"),
+                        id = po.optString("id", "pkg_$i").trim(),
+                        titleEn = po.optString("titleEn", "Driver Package").trim(),
+                        titleFa = po.optString("titleFa", "بسته درایور").trim(),
+                        fileName = po.optString("fileName", "driver.zip").trim(),
                         url = url,
-                        isDirectDownload = po.optBoolean("isDirectDownload", false)
+                        isDirectDownload = po.optBoolean("isDirectDownload", false),
+                        sha256 = normalizeSha256(po.optString("sha256", ""))
                     )
                 )
             }
@@ -388,14 +438,33 @@ object DriverCoreUpdaterEngine {
 
     private fun parseManifestJson(rawJson: String): ParsedManifest {
         val root = JSONObject(rawJson)
+        val schemaVersion = root.optInt("schemaVersion", SUPPORTED_SCHEMA_VERSION)
+        require(schemaVersion == SUPPORTED_SCHEMA_VERSION) {
+            "Unsupported driver manifest schemaVersion: $schemaVersion (expected $SUPPORTED_SCHEMA_VERSION)"
+        }
         val manifestVer = root.optString("manifestVersion", BUILTIN_MANIFEST_VERSION)
             .ifBlank { BUILTIN_MANIFEST_VERSION }
         val updatedAt = root.optString("updatedAt", "2026-12-15")
         val coresArr = root.optJSONArray("cores") ?: JSONArray()
+        require(coresArr.length() <= MAX_CORES) {
+            "Driver manifest exceeds max core limit ($MAX_CORES)"
+        }
         val parsedCores = mutableListOf<DriverCoreState>()
+        val seenVidPid = mutableMapOf<Int, DetectedProtocol?>()
+        var totalRules = 0
         for (i in 0 until coresArr.length()) {
             val co = coresArr.optJSONObject(i) ?: continue
-            parseCoreFromJson(co, markOtaUpdated = false)?.let { parsedCores.add(it) }
+            val budget = (MAX_TOTAL_RULES - totalRules).coerceAtLeast(0)
+            if (budget == 0) break
+            parseCoreFromJson(
+                obj = co,
+                markOtaUpdated = false,
+                seenVidPid = seenVidPid,
+                remainingRuleBudget = budget
+            )?.let { core ->
+                totalRules += core.entries.size
+                parsedCores.add(core)
+            }
         }
         return ParsedManifest(
             manifestVersion = manifestVer,
@@ -622,6 +691,10 @@ object DriverCoreUpdaterEngine {
         onProgress: (downloadedBytes: Long, totalBytes: Long) -> Unit,
         isCancelled: () -> Boolean
     ): DownloadedLibraryItem {
+        if (!isApprovedHttpsUrl(pkg.url)) {
+            throw SecurityException("Blocked unapproved driver package URL: ${pkg.url}")
+        }
+        val validatedSha256 = normalizeSha256(pkg.sha256)
         val artifact = DownloadableArtifact(
             id = pkg.id,
             title = pkg.titleEn,
@@ -629,7 +702,7 @@ object DriverCoreUpdaterEngine {
             fileName = pkg.fileName,
             downloadUrl = pkg.url,
             sizeBytes = 0L,
-            sha256 = "",
+            sha256 = validatedSha256,
             sourceLabel = "Official Driver Package",
             isDirectDownload = pkg.isDirectDownload,
             notesFa = pkg.titleFa,

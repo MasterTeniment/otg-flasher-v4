@@ -375,7 +375,7 @@ class MainActivity : ComponentActivity() {
     private var flashSubTab by mutableIntStateOf(0)
     private var adbToolsSubTab by mutableIntStateOf(0)
     private var rootToolkitSubTab by mutableIntStateOf(0)
-    private var autoCheckUpdates by mutableStateOf(true)
+    private var autoCheckUpdates by mutableStateOf(false)
     private var updateCheckResult by mutableStateOf<UpdateCheckResult?>(null)
     private var updateCheckError by mutableStateOf<String?>(null)
     private var isCheckingUpdate by mutableStateOf(false)
@@ -520,7 +520,7 @@ class MainActivity : ComponentActivity() {
         val langChosen = prefs.getBoolean(KEY_LANGUAGE_CHOSEN, false)
         langAlreadyChosen = langChosen
         disclaimerAlreadyAccepted = prefs.getBoolean(KEY_DISCLAIMER_ACCEPTED, false)
-        autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, true)
+        autoCheckUpdates = prefs.getBoolean(KEY_AUTO_CHECK_UPDATES, false)
         val savedRootOptIn = prefs.getBoolean(KEY_ROOT_OPT_IN, false)
         // Strictly opt-in: NEVER run `su` or request Shizuku on launch; only passive status check.
         rootStatusState = RootStatusInfo(optInEnabled = savedRootOptIn, checked = false, isGranted = false)

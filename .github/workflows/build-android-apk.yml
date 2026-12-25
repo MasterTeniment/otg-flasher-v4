@@ -232,10 +232,25 @@ jobs:
             fi
             echo "- APK Size: ${APK_SIZE}"
             echo "- Signing Cert SHA-256: \`${CERT_SHA256}\`"
-            echo "- Bilingual UI (14 Languages) · 100% FOSS & Offline"
+            echo "- Bilingual UI (14 Languages) · 100% FOSS · Core USB operations work locally; optional update/driver checks use HTTPS"
           } > "$NOTES_FILE"
 
-      - name: Publish versioned GitHub Release (on v* tags)
+      - name: Verify production signing & immutability before public Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          if [ "${{ steps.signing.outputs.signed }}" != "true" ]; then
+            echo "::error::Refusing to publish a tagged public Release without production signing secrets (KEYSTORE_BASE64, KEYSTORE_PASSWORD, KEY_ALIAS, KEY_PASSWORD)."
+            exit 1
+          fi
+          TAG="${GITHUB_REF_NAME}"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "::error::Release ${TAG} already exists. Tagged releases are immutable — bump versionName/versionCode and push a new tag."
+            exit 1
+          fi
+
+      - name: Publish immutable versioned GitHub Release (on v* tags only)
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -244,39 +259,15 @@ jobs:
           APK_PATH="${{ steps.detect_dir.outputs.dir }}/${{ steps.artifacts.outputs.release_apk }}"
           NOTES_FILE="${{ runner.temp }}/release-notes.md"
           TITLE="OTG FlashTool ${TAG}"
-          if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" "$APK_PATH" --clobber
-            gh release edit "$TAG" --title "$TITLE" --notes-file "$NOTES_FILE" --latest
-          else
-            gh release create "$TAG" "$APK_PATH" \
-              --title "$TITLE" \
-              --notes-file "$NOTES_FILE" \
-              --latest
-          fi
+          gh release create "$TAG" "$APK_PATH" \
+            --target "${GITHUB_SHA}" \
+            --title "$TITLE" \
+            --notes-file "$NOTES_FILE" \
+            --latest
 
-      - name: Publish versioned Latest release & sync rolling asset (on main push)
+      - name: Note on main-branch builds
         if: "!startsWith(github.ref, 'refs/tags/v')"
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          VERSION="${{ steps.artifacts.outputs.version }}"
-          VERSION_TAG="v${VERSION}"
-          APK_PATH="${{ steps.detect_dir.outputs.dir }}/${{ steps.artifacts.outputs.release_apk }}"
-          ROLLING_APK="${{ steps.detect_dir.outputs.dir }}/out/OTGFlashTool.apk"
-          NOTES_FILE="${{ runner.temp }}/release-notes.md"
-          TITLE="OTG FlashTool ${VERSION_TAG} — Native Android APK"
-          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
-            gh release upload "$VERSION_TAG" "$APK_PATH" --clobber
-            gh release edit "$VERSION_TAG" --title "$TITLE" --notes-file "$NOTES_FILE" --latest
-          else
-            gh release create "$VERSION_TAG" "$APK_PATH" \
-              --target "${GITHUB_SHA}" \
-              --title "$TITLE" \
-              --notes-file "$NOTES_FILE" \
-              --latest
-          fi
-          if gh release view "latest-apk" >/dev/null 2>&1; then
-            gh release upload "latest-apk" "$ROLLING_APK" --clobber
-            gh release edit "latest-apk" --title "OTG FlashTool ${VERSION_TAG} (Rolling)" --notes-file "$NOTES_FILE" --latest=false
-          fi
+          echo "Main-branch build completed and uploaded as a GitHub Actions artifact."
+          echo "Existing tagged GitHub Releases are intentionally left untouched (immutable)."
+          echo "To publish a new Release, bump versionName/versionCode and push a new v* tag with production signing secrets configured."
