@@ -1,0 +1,8 @@
+{
+  "id": "com.otgflashtool.app",
+  "url": "https://github.com/MasterTeniment/otg-flasher-v4",
+  "author": "MasterTeniment",
+  "name": "OTG FlashTool",
+  "preferredApkIndex": 0,
+  "additionalSettings": "{\"apkFilterRegEx\":\"OTGFlashTool-v.*\\\\.apk$\"}"
+}

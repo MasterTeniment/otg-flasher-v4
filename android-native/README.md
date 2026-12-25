@@ -5,6 +5,7 @@
 <br/>
 
 [![Download Latest APK](https://img.shields.io/github/v/release/MasterTeniment/otg-flasher-v4?include_prereleases&label=Download%20APK&color=2563EB)](https://github.com/MasterTeniment/otg-flasher-v4/releases)
+[![Get it on Obtainium](https://img.shields.io/badge/Obtainium-Auto%20Updates-6C5CE7?logo=android&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://app/%7B%22id%22%3A%22com.otgflashtool.app%22%2C%22url%22%3A%22https%3A%2F%2Fgithub.com%2FMasterTeniment%2Fotg-flasher-v4%22%2C%22author%22%3A%22MasterTeniment%22%2C%22name%22%3A%22OTG%20FlashTool%22%2C%22preferredApkIndex%22%3A0%7D)
 [![Open in GitHub Codespaces](https://github.com/codespaces/badge.svg)](https://github.com/codespaces/new?hide_repo_select=true&ref=main&repo=MasterTeniment/otg-flasher-v4)
 [![Android](https://img.shields.io/badge/Android-5.0%2B%20(API%2021%E2%80%9334)-3DDC84?logo=android&logoColor=white)](https://developer.android.com/)
 [![License: MIT](https://img.shields.io/badge/License-MIT-F59E0B.svg)](LICENSE)
@@ -16,6 +17,8 @@
 **OTG FlashTool** (`com.otgflashtool.app`) is an independent, open-source native Android utility built with **Kotlin** and **Jetpack Compose** that lets you flash firmware packages, inspect PIT partition tables, and execute **ADB / Fastboot** commands on a second Android device directly over a **USB OTG cable** — eliminating the need for a PC.
 
 > **Note:** This is the actively maintained repository (current version **v4.4.1**). The older [`otg-flasher`](https://github.com/MasterTeniment/otg-flasher) repository is no longer updated.
+>
+> **Automatic Updates:** Import [`obtainium/otg-flasher-v4.json`](obtainium/otg-flasher-v4.json) (or tap the **Obtainium** badge above), or add the self-hosted F-Droid repository URL (`https://masterteniment.github.io/otg-flasher-v4/fdroid/repo`, once GitHub Pages is enabled in repository Settings) to **F-Droid / Droid-ify / Neo Store**.
 
 ### ✨ Features
 * **PC-Free Flashing:** Flash firmware directly from one Android device to another via USB OTG.
