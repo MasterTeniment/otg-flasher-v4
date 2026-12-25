@@ -40,6 +40,7 @@ android {
 
     buildTypes {
         release {
+            isDebuggable = false
             isMinifyEnabled = false
             signingConfig = signingConfigs.findByName("release")
             proguardFiles(

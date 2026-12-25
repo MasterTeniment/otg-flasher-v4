@@ -1,10 +1,13 @@
-OTG FlashTool is an open-source native Android utility built with Kotlin and Jetpack Compose for mobile-to-mobile firmware flashing and device servicing over a USB OTG cable—no PC required.
+OTG FlashTool is an open-source native Android utility built with Kotlin and Jetpack Compose for mobile-to-mobile firmware flashing and authorized device servicing over a USB OTG cable—no PC required.
 
 Key Features:
 - No-Root Core Flashing & USB Host API: Uses official Android APIs (android.hardware.usb & SAF) across phones, tablets, and compatible Android TVs without root access or proprietary drivers.
 - Download Mode v2 & v3 Support: Flash multi-file firmware packages (BL, AP, CP, CSC / HOME_CSC, UMS) in .tar, .tar.md5, .lz4, .img, and .bin formats with automatic MD5 verification, PIT inspection/re-partitioning, A/B slot selection, Erase Userdata, TFlash mode, Wireless TCP 13579, and USB Hub multi-device flashing.
 - Built-in ADB, Recovery, Sideload & Fastboot: Run ADB shell commands, direct-flash ZIPs in TWRP/OrangeFox, ADB Push/Sideload, OTG APK install, local Magisk APK-to-ZIP conversion, Xiaomi/Redmi/POCO protocol support, and legacy MediaTek LK bootloader unlock fallback.
 - Samsung CSC, Patch Finder & build.prop Suite: No-root Change CSC for a second phone (OTG ADB / Shizuku / AT Modem), plus optional Root-tab tools for local/rooted Samsung Change CSC (with automatic EFS backup & resetprop), categorized Patch File Finder (SAF folder scan + optional Root deep scan), and build.prop Inspector & Editor (read/export without root; resetprop, systemless module, and legacy RW edit with root).
+- Linux & Built-In Service Suite (No External Windows Tools): Partition/storage health inspection (lsblk, eMMC/UFS), read-only modem/network diagnostics, streaming MD5/SHA-256 verification, Chroot/PRoot RootFS helper, reversible kernel tuning, and repair-shop intake reports.
+- Read-Only Security & Rollback Compatibility Inspector: Inspects SELinux mode, Verified Boot, bootloader lock, dm-verity, vbmeta, and mount flags, and checks Samsung Binary/Bit and Xiaomi ARB downgrade compatibility without bypassing hardware security.
+- Custom OEM UI, ROM & Recovery Finder: Curated links for official recoveries, custom ROMs, and Custom OEM UI ports (One UI, HyperOS, OxygenOS, ColorOS, Nothing OS, PixelUI, and more), plus browser-based Telegram channel search (t.me) behind unofficial-source warnings.
 - Dynamic USB Driver Registry: Built-in VID/PID filters for major Android vendors with optional JSON rule-set updates (driver-cores.json, declarative metadata only).
 - Safe File Selection & Foreground Protection: Uses Android SAF (ACTION_OPEN_DOCUMENT / ACTION_OPEN_DOCUMENT_TREE) and a dataSync Foreground Service with WakeLock.
 - Multilingual UI (14 Languages): Instant RTL/LTR switching including English, Persian, Arabic, Turkish, Chinese, Russian, Spanish, French, German, Portuguese, Hindi, Indonesian, Japanese, and Korean.

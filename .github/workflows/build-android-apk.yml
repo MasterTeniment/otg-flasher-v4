@@ -155,13 +155,27 @@ jobs:
           fi
           ls -lh out/
 
-      - name: Verify APK signature (v1/v2/v3)
+      - name: Verify APK signature (v1/v2/v3) and collect release metadata
+        id: verify_apk
         working-directory: ${{ steps.detect_dir.outputs.dir }}
         run: |
+          APK_FILE="${{ steps.artifacts.outputs.release_apk }}"
+          APK_SIZE_BYTES=$(stat -c%s "$APK_FILE")
+          APK_SIZE_MB=$(awk -v b="$APK_SIZE_BYTES" 'BEGIN { printf "%.2f MB", b/1048576 }')
+          echo "apk_size=${APK_SIZE_MB}" >> "$GITHUB_OUTPUT"
+
+          CERT_SHA256="unavailable"
           SDK="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
           APKSIGNER=$(find "$SDK/build-tools" -type f -name apksigner 2>/dev/null | sort -V | tail -n 1 || true)
           if [ -n "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose "out/OTGFlashTool.apk"
+            VERIFY_OUT=$("$APKSIGNER" verify --verbose --print-certs "out/OTGFlashTool.apk")
+            echo "$VERIFY_OUT"
+            CERT_SHA256=$(echo "$VERIFY_OUT" | grep -m1 'SHA-256 digest:' | awk '{print $NF}' || echo "unavailable")
+          fi
+          echo "cert_sha256=${CERT_SHA256}" >> "$GITHUB_OUTPUT"
+
+          if [ "$APK_SIZE_BYTES" -gt 31457280 ]; then
+            echo "::warning::APK size (${APK_SIZE_MB}) exceeds IzzyOnDroid's 30 MB limit."
           fi
 
       - name: Clean up temporary keystore
@@ -181,6 +195,8 @@ jobs:
           DIR="${{ steps.detect_dir.outputs.dir }}"
           VERSION="${{ steps.artifacts.outputs.version }}"
           VCODE="${{ steps.artifacts.outputs.version_code }}"
+          APK_SIZE="${{ steps.verify_apk.outputs.apk_size }}"
+          CERT_SHA256="${{ steps.verify_apk.outputs.cert_sha256 }}"
           NOTES_FILE="${{ runner.temp }}/release-notes.md"
           FA_LOG="${DIR}/fastlane/metadata/android/fa-IR/changelogs/${VCODE}.txt"
           EN_LOG="${DIR}/fastlane/metadata/android/en-US/changelogs/${VCODE}.txt"
@@ -210,10 +226,12 @@ jobs:
             fi
             echo "---"
             if [ "${{ steps.signing.outputs.signed }}" = "true" ]; then
-              echo "- Build Type: Signed Release APK"
+              echo "- Build Type: Signed Release APK (Production Keystore)"
             else
-              echo "- Build Type: Debug APK (ready to install) + Unsigned Release APK verified"
+              echo "- Build Type: Signed Release APK (CI fallback keystore — set KEYSTORE_BASE64 secrets for a permanent production key)"
             fi
+            echo "- APK Size: ${APK_SIZE}"
+            echo "- Signing Cert SHA-256: \`${CERT_SHA256}\`"
             echo "- Bilingual UI (14 Languages) · 100% FOSS & Offline"
           } > "$NOTES_FILE"
 
