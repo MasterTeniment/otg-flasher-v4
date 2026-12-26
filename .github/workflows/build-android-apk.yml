@@ -265,9 +265,24 @@ jobs:
             --notes-file "$NOTES_FILE" \
             --latest
 
-      - name: Note on main-branch builds
+      - name: Publish immutable Release for new version (on main push, never overwrites existing)
         if: "!startsWith(github.ref, 'refs/tags/v')"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          echo "Main-branch build completed and uploaded as a GitHub Actions artifact."
-          echo "Existing tagged GitHub Releases are intentionally left untouched (immutable)."
-          echo "To publish a new Release, bump versionName/versionCode and push a new v* tag with production signing secrets configured."
+          VERSION="${{ steps.artifacts.outputs.version }}"
+          VERSION_TAG="v${VERSION}"
+          APK_PATH="${{ steps.detect_dir.outputs.dir }}/${{ steps.artifacts.outputs.release_apk }}"
+          NOTES_FILE="${{ runner.temp }}/release-notes.md"
+          TITLE="OTG FlashTool ${VERSION_TAG} — Native Android APK"
+          if gh release view "$VERSION_TAG" >/dev/null 2>&1; then
+            echo "Release ${VERSION_TAG} already exists — leaving it untouched (immutable)."
+            echo "To publish another update, bump versionName/versionCode first."
+          else
+            gh release create "$VERSION_TAG" "$APK_PATH" \
+              --target "${GITHUB_SHA}" \
+              --title "$TITLE" \
+              --notes-file "$NOTES_FILE" \
+              --latest
+            echo "Published new immutable Release ${VERSION_TAG} (${APK_PATH})."
+          fi
