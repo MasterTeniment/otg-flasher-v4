@@ -148,7 +148,7 @@ jobs:
               "$ALIGNED_TMP"
             cp "out/OTGFlashTool.apk" "out/OTGFlashTool-v${VERSION}.apk"
             rm -f "$ALIGNED_TMP"
-            echo "release_apk=out/OTGFlashTool.apk" >> "$GITHUB_OUTPUT"
+            echo "release_apk=out/OTGFlashTool-v${VERSION}.apk" >> "$GITHUB_OUTPUT"
           else
             echo "Error: Could not produce signed Release APK."
             exit 1

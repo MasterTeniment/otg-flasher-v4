@@ -1,0 +1,6 @@
+OTG FlashTool v4.4.2 (Build 61) — Security, Privacy & Release Hardening:
+- Privacy by Default: autoCheckUpdates now defaults to false (zero automatic network requests at launch unless explicitly enabled by the user).
+- Driver Core Manifest Hardening: Added strict schemaVersion validation, USB VID/PID bounds (0x0001–0xFFFF), duplicate/invalid protocol rejection, rule count caps, approved HTTPS host allowlist, and SHA-256 forwarding for package downloads.
+- Foreground Service Reliability: Explicit error logging and status exposure (isActive/lastError) plus automatic WakeLock renewal at 45 minutes for long USB transfers.
+- Security & Self-Distribution: Added SECURITY.md, immutable v* tagged Releases requiring permanent production keystore secrets, unified OTGFlashTool-v4.4.2.apk asset naming, Obtainium import config, and a self-hosted F-Droid GitHub Pages workflow.
+- Manifest Hardening: Explicitly enforced usesCleartextTraffic="false" and release isDebuggable=false.

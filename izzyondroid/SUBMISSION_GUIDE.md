@@ -1,4 +1,4 @@
-# IzzyOnDroid Preparation & Submission Checklist — OTG FlashTool (`v4.4.1`)
+# IzzyOnDroid Preparation & Submission Checklist — OTG FlashTool (`v4.4.2`)
 
 ## 1. Repository Verification Status
 
@@ -7,11 +7,11 @@
 | **License** | ✅ Ready | `MIT` (`LICENSE` and `android-native/LICENSE`) |
 | **Public Source Code** | ✅ Ready | `https://github.com/MasterTeniment/otg-flasher-v4` *(note: older `otg-flasher` is deprecated)* |
 | **Unique Package ID** | ✅ Ready | `com.otgflashtool.app` |
-| **Ads / Trackers / GMS / Firebase** | ✅ Ready | None found in `android-native/` (100% FOSS dependencies; `dependenciesInfo` disabled) |
-| **Fastlane Metadata** | ✅ Ready (screenshots missing) | Standard path `fastlane/metadata/android/{en-US,fa-IR}/` (synced with `android-native/fastlane/metadata/android/`) with `title.txt`, `short_description.txt`, updated `full_description.txt`, 512×512 `icon.png`, and changelogs `10.txt`–`60.txt` |
-| **GitHub Release APK** | ✅ Automated | `.github/workflows/build-android-apk.yml` attaches signed Release APK on `main` pushes and `v*` tags |
-| **Permanent Release Keystore** | ⚠️ Manual Setup Needed | Configure `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` in GitHub Secrets so builds stop falling back to the temporary CI keystore (`pass:android`) |
-| **APK Size ≤ 30 MB** | ⚠️ Check on Release | Check exact byte size of `OTGFlashTool-v4.4.1.apk` on GitHub Releases after pushing `v4.4.1` (if > 30 MB, carefully test enabling R8 with Compose/XZ/Commons-Compress/Shizuku keep rules) |
+| **Ads / Trackers / GMS / Firebase** | ✅ Ready | None found in `android-native/` (100% FOSS dependencies; `dependenciesInfo` disabled; `usesCleartextTraffic="false"`; `autoCheckUpdates` defaults to `false`) |
+| **Fastlane Metadata** | ✅ Ready (screenshots missing) | Standard path `fastlane/metadata/android/{en-US,fa-IR}/` (synced with `android-native/fastlane/metadata/android/`) with `title.txt`, `short_description.txt`, updated `full_description.txt`, 512×512 `icon.png`, and changelogs `10.txt`–`61.txt` |
+| **GitHub Release APK** | ✅ Automated & Immutable | `.github/workflows/build-android-apk.yml` publishes immutable `OTGFlashTool-v4.4.2.apk` on `v*` tags only (requires permanent production keystore secrets) |
+| **Permanent Release Keystore** | ⚠️ Manual Setup Needed | Configure `KEYSTORE_BASE64`, `KEYSTORE_PASSWORD`, `KEY_ALIAS`, and `KEY_PASSWORD` in GitHub Secrets before pushing tag `v4.4.2` |
+| **APK Size ≤ 30 MB** | ⚠️ Check on Release | Check exact byte size of `OTGFlashTool-v4.4.2.apk` on GitHub Releases (`v4.4.1` was ~11.61 MB) |
 | **Real App Screenshots** | ⚠️ Missing | Add real device screenshots to `fastlane/metadata/android/en-US/images/phoneScreenshots/` (`1.png`, `2.png`, ...) and `fa-IR/images/phoneScreenshots/` |
 | **LLM / AI-Generated Code Policy** | ❌ Blocker (Must Disclose Honestly) | IzzyOnDroid prohibits LLM-generated / vibe-coded source code. Because parts of the Kotlin source were written/modified using AI, **do NOT claim the codebase is 100% human-written** when submitting. |
 
